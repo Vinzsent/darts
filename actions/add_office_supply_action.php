@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 include '../includes/db.php';
 include '../includes/notification_helper.php';
-session_start();
+// session already started by auth.php — do NOT call session_start() again
 
 // Check if user is logged in
 if (!isset($_SESSION['user'])) {
@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     error_log('Form submitted with data: ' . print_r($_POST, true));
 
     // Debug: Check if all required fields are present
-    $required_fields = ['date_requested', 'date_needed', 'department_unit', 'purpose', 'category', 'item_name', 'request_description', 'total_cost', 'quantity_requested', 'unit', 'amount', 'request_type', 'user_id'];
+    $required_fields = ['date_requested', 'date_needed', 'department_unit', 'category', 'request_description', 'total_cost', 'quantity_requested', 'unit', 'request_type', 'user_id'];
     foreach ($required_fields as $field) {
         $val = $_POST[$field] ?? '';
         if (is_array($val) || strlen(trim((string)$val)) === 0) {
