@@ -66,7 +66,7 @@ function notifyPropertyRequestSubmitted($request_id, $department, $description, 
             $stmt->execute();
             $res = $stmt->get_result();
             while ($row = $res->fetch_assoc()) {
-                if (!createNotification($row['id'], 'request', $title, $message, $request_id, 'property_request', $conn)) {
+                if (!createNotification($row['id'], 'request', $title, $message, $conn, $request_id, 'property_request')) {
                     $success = false;
                 }
             }
@@ -92,7 +92,7 @@ function notifyPropertyRequestSubmitted($request_id, $department, $description, 
  * @param mysqli $conn Database connection
  * @return bool Success status
  */
-function createNotification($user_id, $type, $title, $message, $related_id = null, $related_type = null, $conn)
+function createNotification($user_id, $type, $title, $message, $conn, $related_id = null, $related_type = null)
 {
     try {
         $sql = "INSERT INTO notifications (user_id, type, title, message, related_id, related_type) 
@@ -167,7 +167,7 @@ function notifySupplyRequestSubmitted($request_id, $department, $description, $r
             $stmt->execute();
             $res = $stmt->get_result();
             while ($row = $res->fetch_assoc()) {
-                if (!createNotification($row['id'], 'request', $title, $message, $request_id, 'supply_request', $conn)) {
+                if (!createNotification($row['id'], 'request', $title, $message, $conn, $request_id, 'supply_request')) {
                     $success = false;
                 }
             }
@@ -195,7 +195,7 @@ function notifyRequestApproved($request_id, $approved_by, $requester_id, $conn)
     $title = "🎉 Request Approved!";
     $message = "Great news! Your supply request has been approved by $approved_by. Your items will be processed for issuance soon.";
 
-    return createNotification($requester_id, 'approved', $title, $message, $request_id, 'supply_request', $conn);
+    return createNotification($requester_id, 'approved', $title, $message, $conn, $request_id, 'supply_request');
 }
 
 /**
@@ -208,7 +208,7 @@ function notifyRequestApproved($request_id, $approved_by, $requester_id, $conn)
  * @param mysqli $conn Database connection
  * @return bool Success status
  */
-function notifyRequestRejected($request_id, $rejected_by, $requester_id, $reason = '', $conn)
+function notifyRequestRejected($request_id, $rejected_by, $requester_id, $conn, $reason = '')
 {
     $title = "Request Rejected";
     $message = "Your supply request has been rejected by $rejected_by";
@@ -216,7 +216,7 @@ function notifyRequestRejected($request_id, $rejected_by, $requester_id, $reason
         $message .= ". Reason: $reason";
     }
 
-    return createNotification($requester_id, 'rejected', $title, $message, $request_id, 'supply_request', $conn);
+    return createNotification($requester_id, 'rejected', $title, $message, $conn, $request_id, 'supply_request');
 }
 
 /**
@@ -234,7 +234,7 @@ function notifyItemIssued($transaction_id, $issued_by, $requester_id, $item_desc
     $title = "📦 Item Issued!";
     $message = "Your requested item has been issued by $issued_by: $item_description. You can now collect your items from the supply office.";
 
-    return createNotification($requester_id, 'issued', $title, $message, $transaction_id, 'supplier_transaction', $conn);
+    return createNotification($requester_id, 'issued', $title, $message, $conn, $transaction_id, 'supplier_transaction');
 }
 
 /**
@@ -342,7 +342,7 @@ function notifyRequestStatusUpdate($request_id, $status, $updated_by, $requester
     $title = "$icon Request Status Updated";
     $message = "Your supply request has been $status_display by $updated_by. The approval process is progressing.";
 
-    return createNotification($requester_id, 'request', $title, $message, $request_id, 'supply_request', $conn);
+    return createNotification($requester_id, 'request', $title, $message, $conn, $request_id, 'supply_request');
 }
 
 /**
@@ -389,7 +389,7 @@ function notifyStaffAndFacultyForIssuance($request_id, $issued_by, $description,
         $res = $conn->query($sql);
         if ($res) {
             while ($row = $res->fetch_assoc()) {
-                if (!createNotification($row['id'], 'issued', $title, $message, $request_id, 'supply_request', $conn)) {
+                if (!createNotification($row['id'], 'issued', $title, $message, $conn, $request_id, 'supply_request')) {
                     $success = false;
                 }
             }
