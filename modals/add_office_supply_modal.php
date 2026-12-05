@@ -21,6 +21,8 @@
                     <input type="hidden" name="sales_type" value="">
                     <input type="hidden" name="brand" value="">
                     <input type="hidden" name="color" value="">
+                    <input type="hidden" name="purpose" value="Office Supply Requisition">
+                    <input type="hidden" name="amount" id="hidden_amount_fix" value="0">
 
 
                     <div class="row g-4">
