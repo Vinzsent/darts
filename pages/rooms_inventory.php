@@ -89,6 +89,7 @@ if (!empty($roomsByFloor)) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css" integrity="sha512-5Hs3dF2AEPkpNAR7UiOHba+lRSJNeM2ECkwxUIxC1Q/FLycGTbNapWXB4tP889k5T5Ju8fs4b1P5z/iB4nMfSQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="../assets/css/tailwind.min.css">
     <title>Rooms Inventory</title>
 </head>
 
@@ -156,11 +157,124 @@ if (!empty($roomsByFloor)) {
         left: 0;
         top: 0;
         height: 100vh;
-        width: 240px;
+        width: 256px;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
         background: linear-gradient(135deg, var(--primary-green) 0%, var(--dark-green) 100%);
         color: var(--text-white);
-        z-index: 1000;
+        z-index: 1050;
         box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .mobile-sidebar-toggle,
+    .mobile-sidebar-backdrop,
+    .mobile-sidebar-drawer {
+        display: none;
+    }
+
+    .mobile-sidebar-toggle {
+        position: fixed;
+        top: 0.75rem;
+        left: 0.75rem;
+        z-index: 1030;
+        width: 2.75rem;
+        height: 2.75rem;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 0.6rem;
+        background: var(--primary-green);
+        color: var(--text-white);
+        font-size: 1.15rem;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    }
+
+    .mobile-sidebar-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 1040;
+        background: rgba(0, 0, 0, 0.65);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .mobile-sidebar-backdrop.show {
+        display: block;
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .mobile-sidebar-drawer {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 1050;
+        width: 280px;
+        max-width: 85vw;
+        height: 100vh;
+        flex-direction: column;
+        background: var(--primary-green);
+        box-shadow: 6px 0 25px rgba(0, 0, 0, 0.45);
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.3s ease, visibility 0.3s ease;
+    }
+
+    .mobile-sidebar-drawer.open {
+        display: flex;
+        transform: translateX(0);
+        visibility: visible;
+    }
+
+    .mobile-sidebar-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        background: #052c16;
+    }
+
+    .mobile-sidebar-title {
+        color: var(--text-white);
+        font-weight: 700;
+        font-size: 1.2rem;
+    }
+
+    .mobile-sidebar-close {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.2rem;
+        height: 2.2rem;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--text-white);
+    }
+
+    .mobile-sidebar-body {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: 0.75rem;
+    }
+
+    .mobile-sidebar-drawer a {
+        color: rgba(255, 255, 255, 0.85);
+        text-decoration: none;
+    }
+
+    .mobile-sidebar-drawer a:hover,
+    .mobile-sidebar-drawer a:focus {
+        color: var(--text-white);
+        background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .mobile-sidebar-drawer a.bg-yellow-400 {
+        color: var(--primary-green);
+        background-color: #facc15;
+        font-weight: 600;
     }
 
     .sidebar-header {
@@ -632,6 +746,20 @@ if (!empty($roomsByFloor)) {
         .alert .flex-grow-1 {
             max-width: 100%;
             margin-right: 30px;
+        }
+    }
+
+    @media (max-width: 991.98px) {
+        .sidebar {
+            display: none;
+        }
+
+        .mobile-sidebar-toggle {
+            display: flex;
+        }
+
+        .main-content {
+            margin-left: 0;
         }
     }
 
