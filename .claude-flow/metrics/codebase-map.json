@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-11-28T04:02:53.131Z",
+  "projectRoot": "C:\\laragon\\www\\darts",
+  "structure": {
+    "hasPackageJson": false,
+    "hasTsConfig": false,
+    "hasClaudeConfig": true,
+    "hasClaudeFlow": true
+  },
+  "scannedAt": 1795838573132
+}
