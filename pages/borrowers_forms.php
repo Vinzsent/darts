@@ -1,1920 +1,868 @@
 <?php
-require_once __DIR__ . '/../includes/helpers.php';
-$pageTitle = 'Property Inventory Management';
+$pageTitle = 'Borrower Form';
 include '../includes/auth.php';
 include '../includes/db.php';
 
-// Handle AJAX requests for pagination
-if (isset($_GET['ajax']) && $_GET['ajax'] == 1) {
-    // This is an AJAX request, return only the table content
-    $isAjax = true;
-} else {
-    include '../includes/header.php';
-    $isAjax = false;
+$header_result = $conn->query("SELECT * FROM printer_header_settings WHERE id = 2");
+$print_header = $header_result ? $header_result->fetch_assoc() : null;
+if (!$print_header) {
+    $header_result = $conn->query("SELECT * FROM printer_header_settings WHERE id = 1");
+    $print_header = $header_result ? $header_result->fetch_assoc() : null;
 }
 
-$user_type = $_SESSION['user_type'] ?? '';
-$dashboard_link = ($user_type == 'Admin') ? '../dashboard.php' : '../dashboard.php';
-
-// Helpers: parse School Year input into start/end dates (July 1 to June 30)
-
-// Per-table School Year search values
-$sy_inv_raw  = $_GET['sy_inv']  ?? '';
-$sy_recv_raw = $_GET['sy_recv'] ?? '';
-$sy_logs_raw = $_GET['sy_logs'] ?? '';
-
-// Search parameter
-$search_term = trim($_GET['search'] ?? '');
-
-list($sy_inv_start, $sy_inv_end)   = parse_school_year_range($sy_inv_raw);
-list($sy_recv_start, $sy_recv_end) = parse_school_year_range($sy_recv_raw);
-list($sy_logs_start, $sy_logs_end) = parse_school_year_range($sy_logs_raw);
-
-// Build optional WHERE conditions per query based on per-table School Year
-$inv_where_conditions = [];
-$recv_where_conditions = [];
-$logs_where_conditions = [];
-
-// Add receiver filter for Property Custodian (use alias 'i' to match later queries)
-$inv_where_conditions[] = "i.receiver = 'Property Custodian'";
-$recv_where_conditions[] = "st.receiver = 'Property Custodian'";
-$logs_where_conditions[] = "sl.receiver = 'Property Custodian'";
-
-// Add search filter if search term is provided
-if (!empty($search_term)) {
-    $search_escaped = $conn->real_escape_string($search_term);
-    $inv_where_conditions[] = "i.item_name LIKE '%$search_escaped%'";
+$school_name = $print_header['school_name'] ?? 'DAVAO CENTRAL COLLEGE';
+$school_address = $print_header['address'] ?? 'Juan dela Cruz St., Toril, Davao City, Philippines';
+$school_email = $print_header['email_address'] ?? 'davaocentralcollege2011@gmail.com';
+$school_website = $print_header['website'] ?? 'www.dcc.edu.ph';
+$school_logo = '../assets/images/DCC2.png';
+if (!empty($print_header['logo_path']) && file_exists(__DIR__ . '/../' . $print_header['logo_path'])) {
+    $school_logo = '../' . ltrim($print_header['logo_path'], '/\\');
 }
 
-// Add school year filters if provided
-if ($sy_inv_start && $sy_inv_end) {
-    $start_esc = $conn->real_escape_string($sy_inv_start);
-    $end_esc   = $conn->real_escape_string($sy_inv_end);
-    $inv_where_conditions[] = "i.date_created >= '$start_esc' AND i.date_created <= '$end_esc'";
-}
-if ($sy_recv_start && $sy_recv_end) {
-    $start_esc = $conn->real_escape_string($sy_recv_start);
-    $end_esc   = $conn->real_escape_string($sy_recv_end);
-    $recv_where_conditions[] = "st.date_received >= '$start_esc' AND st.date_received <= '$end_esc'";
-}
-if ($sy_logs_start && $sy_logs_end) {
-    $start_esc = $conn->real_escape_string($sy_logs_start);
-    $end_esc   = $conn->real_escape_string($sy_logs_end);
-    $logs_where_conditions[] = "sl.date_created >= '$start_esc' AND sl.date_created <= '$end_esc'";
-}
-
-// Build final WHERE clauses
-$inv_where = !empty($inv_where_conditions) ? ' WHERE ' . implode(' AND ', $inv_where_conditions) : '';
-$recv_where = !empty($recv_where_conditions) ? ' WHERE ' . implode(' AND ', $recv_where_conditions) : '';
-$logs_where = !empty($logs_where_conditions) ? ' WHERE ' . implode(' AND ', $logs_where_conditions) : '';
-
-// Get borrowers data
-$sql = "SELECT *FROM borrowers_forms";
-$result = $conn->query($sql);
-
-// Get inventory data
-$sql = "SELECT * FROM borrowers_forms";
-$result = $conn->query($sql);
-
-$sql1 = "SELECT *
-        FROM borrowers_forms";
-$result1 = $conn->query($sql1);
-
-// Get stock movement logs
-$stock_logs_sql = "SELECT * 
-                   FROM borrowers_forms";
-$stock_logs_result = $conn->query($stock_logs_sql);
-
-// Get suppliers for dropdown
-$suppliers_sql = "SELECT supplier_id, supplier_name FROM supplier WHERE status = 'Active' ORDER BY supplier_name";
-$suppliers_result = $conn->query($suppliers_sql);
-
-// Build School Year options for dropdowns (last 10 years)
-$currYear = (int)date('Y');
-$minYear = $currYear - 10;
-$sy_years = [];
-for ($y = $currYear; $y >= $minYear; $y--) {
-    $sy_years[] = $y . '-' . ($y + 1);
-}
-
-// Calculate statistics - execute the query first to get proper counts
-$stats_result = $conn->query($sql);
-$total_items = $stats_result ? $stats_result->num_rows : 0;
-$low_stock_count = 0;
-$out_of_stock_count = 0;
-
-if ($stats_result) {
-    while ($row = $stats_result->fetch_assoc()) {
-        if ($row['current_stock'] <= $row['reorder_level']) {
-            $low_stock_count++;
-        }
-        if ($row['current_stock'] == 0) {
-            $out_of_stock_count++;
-        }
-    }
-    $stats_result->data_seek(0); // Reset pointer
-}
-
-// Store session messages for modal display
-$session_message = '';
-$session_error = '';
-if (isset($_SESSION['message'])) {
-    $session_message = $_SESSION['message'];
-    unset($_SESSION['message']);
-}
-if (isset($_SESSION['error'])) {
-    $session_error = $_SESSION['error'];
-    unset($_SESSION['error']);
-}
+include '../includes/header.php';
 ?>
 
-<?php if (!$isAjax): ?>
-    <style>
-        :root {
-            --primary-green: #073b1d;
-            --dark-green: #073b1d;
-            --light-green: #2d8aad;
-            --accent-orange: #FFD700;
-            --accent-blue: #4a90e2;
-            --accent-red: #e74c3c;
-            --accent-yellow: #f39c12;
-            --text-white: #ffffff;
-            --text-dark: #073b1d;
-            --bg-light: #f8f9fa;
-        }
+<style>
+    :root {
+        --dcc-green: #80bf83;
+        --dcc-green-text: #b7daba;
+        --dcc-dark-green: #073b1d;
+        --paper-border: #b7b7b7;
+    }
 
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: var(--bg-light);
-            margin: 0;
-            padding: 0;
-        }
+    body {
+        background: #f3f5f4;
+        color: #111;
+        font-family: Arial, Helvetica, sans-serif;
+    }
 
-        /* Sidebar Styles */
-        .sidebar {
-            position: fixed;
-            left: 0;
-            top: 0;
-            height: 100vh;
-            width: 240px;
-            background: linear-gradient(135deg, var(--primary-green) 0%, var(--dark-green) 100%);
-            color: var(--text-white);
-            z-index: 1000;
-            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
-        }
+    .main-content {
+        min-height: 100vh;
+        margin-left: 280px;
+        padding: 24px;
+    }
 
-        .sidebar-header {
-            padding: 20px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        }
+    .form-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        max-width: 1100px;
+        margin: 0 auto 12px;
+    }
 
-        .sidebar-header h3 {
-            margin: 0;
-            font-weight: 700;
-            font-size: 1.5rem;
-            color: var(--text-white);
-        }
+    .form-toolbar button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 0;
+        border-radius: 6px;
+        padding: 10px 16px;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+    }
 
-        .welcome-text {
-            font-size: 0.9rem;
-            opacity: 0.9;
-            margin-top: 5px;
-        }
+    .add-item-button {
+        background: #176b3a;
+    }
 
-        .sidebar-nav {
-            padding: 20px 0;
-        }
+    .remove-item-button {
+        background: #6c757d;
+    }
 
-        .nav-item {
-            padding: 0;
-            margin: 0;
-        }
+    .print-button {
+        background: #2563a6;
+    }
 
-        .nav-link {
-            display: flex;
-            align-items: center;
-            padding: 8px 15px;
-            color: var(--text-white);
-            text-decoration: none;
-            transition: all 0.3s ease;
-            border-left: 4px solid transparent;
-            font-size: 0.85rem;
-        }
+    .borrower-sheet {
+        width: 100%;
+        max-width: 1100px;
+        margin: 0 auto 24px;
+        border: 1px solid var(--paper-border);
+        background: #fff;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+    }
 
-        .nav-link:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-            color: var(--text-white);
-            border-left-color: var(--accent-orange);
-        }
+    .print-copies {
+        display: none;
+    }
 
-        .nav-link.active {
-            background-color: rgba(255, 255, 255, 0.15);
-            border-left-color: var(--accent-orange);
-            font-weight: 600;
-        }
+    .letterhead {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr) 120px;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 18px 10px;
+        text-align: center;
+    }
 
-        .nav-link i {
-            margin-right: 12px;
-            width: 20px;
-            text-align: center;
-        }
+    .letterhead-brand {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
 
-        .nav-link.logout {
-            color: var(--accent-red);
-            margin-top: 20px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-        }
+    .letterhead-logo {
+        width: 86px;
+        height: 75px;
+        object-fit: contain;
+    }
 
-        /* Main Content */
+    .accreditation {
+        margin-top: 2px;
+        color: #8dbb8f;
+        font-size: 10px;
+        font-weight: 700;
+    }
+
+    .letterhead-title h1 {
+        margin: 0;
+        color: var(--dcc-green-text);
+        font-size: clamp(20px, 3vw, 34px);
+        font-weight: 700;
+        letter-spacing: 0.4px;
+        line-height: 1;
+        text-transform: uppercase;
+    }
+
+    .letterhead-title h2 {
+        margin: 4px 0 2px;
+        color: var(--dcc-green-text);
+        font-size: clamp(14px, 1.8vw, 20px);
+        font-weight: 700;
+        line-height: 1.1;
+        text-transform: uppercase;
+    }
+
+    .letterhead-title p {
+        margin: 0;
+        color: #80b985;
+        font-size: 14px;
+    }
+
+    .document-control {
+        justify-self: end;
+        width: 98px;
+        padding: 7px 4px;
+        border: 1px solid #222;
+        font-size: 11px;
+        line-height: 1.55;
+    }
+
+    .contact-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 28px;
+        margin: 0 14px;
+        padding: 6px 14px;
+        background: var(--dcc-green);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .contact-bar span {
+        white-space: nowrap;
+    }
+
+    .borrower-content {
+        padding: 10px 42px 28px;
+    }
+
+    .form-heading {
+        margin: 14px 0 2px;
+        text-align: center;
+        font-size: 18px;
+        font-weight: 700;
+    }
+
+    .form-subtitle {
+        margin: 0 0 3px;
+        text-align: center;
+        font-size: 14px;
+        font-style: italic;
+    }
+
+    .borrower-fields {
+        display: grid;
+        grid-template-columns: 1.25fr 0.9fr;
+        column-gap: 48px;
+        row-gap: 2px;
+        margin: 0 0 18px;
+    }
+
+    .field-row {
+        display: flex;
+        align-items: baseline;
+        min-width: 0;
+        gap: 5px;
+        font-size: 13px;
+        line-height: 1.35;
+    }
+
+    .field-row label {
+        flex: 0 0 auto;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .field-row input {
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        border-bottom: 1px solid #222;
+        border-radius: 0;
+        outline: 0;
+        background: transparent;
+        color: #111;
+        font: inherit;
+    }
+
+    .field-row input:focus {
+        border-bottom-width: 2px;
+        border-bottom-color: #176b3a;
+    }
+
+    .field-purpose {
+        grid-column: 1 / -1;
+    }
+
+    .borrower-items {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 13px;
+    }
+
+    .borrower-items th,
+    .borrower-items td {
+        border: 1px solid #111;
+    }
+
+    .borrower-items th {
+        height: 26px;
+        padding: 3px 6px;
+        font-size: 14px;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .borrower-items td {
+        height: 26px;
+        padding: 1px 5px;
+    }
+
+    .borrower-items input {
+        display: block;
+        width: 100%;
+        height: 24px;
+        padding: 2px 4px;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #111;
+        font: inherit;
+    }
+
+    .borrower-items input:focus {
+        background: #f1f8f2;
+    }
+
+    .quantity-cell input {
+        text-align: center;
+    }
+
+    .replacement-note {
+        margin: 17px 0 14px;
+        text-align: center;
+        font-size: 14px;
+        line-height: 1.25;
+    }
+
+    .replacement-note strong {
+        color: #f00;
+    }
+
+    .signature-section {
+        display: grid;
+        grid-template-columns: 1fr 1fr 2.2fr 1.45fr;
+        gap: 14px;
+        align-items: start;
+    }
+
+    .signature-block {
+        min-width: 0;
+        text-align: center;
+    }
+
+    .signature-title {
+        min-height: 28px;
+        margin-bottom: 8px;
+        font-size: 12px;
+        font-style: italic;
+        font-weight: 700;
+        text-align: left;
+    }
+
+    .signature-line {
+        height: 16px;
+        margin: 0 0 3px;
+        border-bottom: 1px solid #111;
+    }
+
+    .signature-role {
+        font-size: 12px;
+        line-height: 1.2;
+    }
+
+    .recommendation-signers {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    @media (max-width: 1100px) {
         .main-content {
-            margin-left: 280px;
-            padding: 20px;
-            min-height: 100vh;
-            background-color: var(--bg-light);
-        }
-
-        .content-header {
-            background: linear-gradient(135deg, var(--primary-green) 0%, var(--dark-green) 100%);
-            color: var(--text-white);
-            padding: 30px;
-            border-radius: 10px;
-            margin-bottom: 30px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-        }
-
-        .content-header h1 {
-            margin: 0;
-            font-weight: 700;
-            font-size: 2.2rem;
-        }
-
-        /* Stats Cards */
-        .stats-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-
-        .stat-card {
-            background: var(--text-white);
-            padding: 25px;
-            border-radius: 10px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-            text-align: center;
-            transition: transform 0.3s ease;
-        }
-
-        .stat-card:hover {
-            transform: translateY(-5px);
-        }
-
-        .stat-icon {
-            width: 60px;
-            height: 60px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 15px;
-            font-size: 1.5rem;
-            color: var(--text-white);
-        }
-
-        .stat-icon.items {
-            background-color: var(--primary-green);
-        }
-
-        .stat-icon.low-stock {
-            background-color: var(--accent-yellow);
-        }
-
-        .stat-icon.out-of-stock {
-            background-color: var(--accent-red);
-        }
-
-        .stat-icon.movements {
-            background-color: var(--accent-blue);
-        }
-
-        .stat-number {
-            font-size: 2rem;
-            font-weight: 700;
-            color: var(--text-dark);
-            margin-bottom: 5px;
-        }
-
-        .stat-label {
-            color: #666;
-            font-size: 0.9rem;
-            font-weight: 500;
-        }
-
-        /* Alert Styles */
-        .alert-card {
-            background: linear-gradient(135deg, var(--accent-red) 0%, #c0392b 100%);
-            color: var(--text-white);
-            padding: 20px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-        }
-
-        .alert-card.warning {
-            background: linear-gradient(135deg, var(--accent-yellow) 0%, #e67e22 100%);
-        }
-
-        /* Session Alert Styles */
-        .alert {
-            margin-bottom: 20px;
             margin-left: 0;
-            margin-right: 0;
-            border: none;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-            width: 100%;
-            max-width: 100%;
-            overflow: hidden;
+            padding: 16px;
         }
 
-        .alert-success {
-            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-            color: white;
-            border-left: 4px solid #155724;
-        }
-
-        .alert-danger {
-            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
-            color: white;
-            border-left: 4px solid #721c24;
-        }
-
-        .alert .btn-close {
-            filter: brightness(0) invert(1);
-            opacity: 0.8;
-        }
-
-        .alert .btn-close:hover {
-            opacity: 1;
-        }
-
-        .alert .flex-grow-1 {
-            min-width: 0;
-            word-break: break-word;
-            overflow-wrap: break-word;
-            hyphens: auto;
-            max-width: calc(100% - 60px);
+        .letterhead {
+            grid-template-columns: 100px minmax(0, 1fr) 100px;
+            gap: 8px;
             padding-right: 10px;
+            padding-left: 10px;
         }
 
-        /* Ensure alerts have proper spacing from sidebar on larger screens */
-        @media (min-width: 769px) {
-            .alert {
-                margin-left: 0;
-                margin-right: 0;
-                padding-left: 20px;
-                padding-right: 20px;
-            }
-
-            .alert .flex-grow-1 {
-                max-width: calc(100% - 80px);
-                padding-right: 15px;
-            }
+        .letterhead-logo {
+            width: 72px;
+            height: 66px;
         }
 
-        @media (max-width: 768px) {
-            .alert {
-                font-size: 0.9rem;
-                padding: 12px 15px;
-            }
-
-            .alert .d-flex {
-                flex-direction: column;
-                align-items: flex-start !important;
-            }
-
-            .alert .btn-close {
-                align-self: flex-end;
-                margin-top: -10px;
-                margin-right: -10px;
-            }
-        }
-
-        /* Table Styles */
-        .table-container {
-            background: var(--text-white);
-            border-radius: 10px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-            overflow: hidden;
-            margin-bottom: 30px;
-        }
-
-        .table-header {
-            background: linear-gradient(135deg, var(--primary-green) 0%, var(--dark-green) 100%);
-            color: var(--text-white);
-            padding: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .table-header h3 {
-            margin: 0;
-            font-weight: 600;
-        }
-
-        .btn-add {
-            background-color: var(--accent-orange);
-            border: none;
-            color: var(--text-white);
-            padding: 10px 20px;
-            border-radius: 5px;
-            font-weight: 600;
-            transition: all 0.3s ease;
-        }
-
-        .btn-add:hover {
-            background-color: #e55a2b;
-            transform: translateY(-2px);
-        }
-
-        /* Stock Level Indicators */
-        .stock-level {
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 0.8rem;
-            font-weight: 600;
-        }
-
-        .stock-level.critical {
-            background-color: var(--accent-red);
-            color: var(--text-white);
-        }
-
-        .stock-level.low {
-            background-color: var(--accent-yellow);
-            color: var(--text-dark);
-        }
-
-        .stock-level.normal {
-            background-color: var(--accent-blue);
-            color: var(--text-white);
-        }
-
-        .stock-level.out {
-            background-color: #6c757d;
-            color: var(--text-white);
-        }
-
-        /* Movement Button Styles */
-        .movement-btn {
-            transition: all 0.3s ease;
-            border-width: 2px;
-            font-weight: 600;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .movement-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-        }
-
-        .movement-btn.active {
-            transform: scale(1.05);
-            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-            border-width: 3px;
-        }
-
-        .movement-btn.active::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(255, 255, 255, 0.2);
-            animation: pulse 2s infinite;
-        }
-
-        @keyframes pulse {
-            0% {
-                opacity: 0.3;
-            }
-
-            50% {
-                opacity: 0.6;
-            }
-
-            100% {
-                opacity: 0.3;
-            }
-        }
-
-        .movement-btn.btn-outline-success {
-            border-color: #198754;
-            color: #198754;
-            background-color: rgba(25, 135, 84, 0.1);
-        }
-
-        .movement-btn.btn-outline-warning {
-            border-color: #ffc107;
-            color: #856404;
-            background-color: rgba(255, 193, 7, 0.1);
-        }
-
-        /* Search Input Styles */
-        .search-input {
-            min-width: 200px;
-        }
-
-        .search-input input {
-            border-radius: 5px;
-            border: 1px solid #ddd;
-        }
-
-        .search-input input:focus {
-            border-color: var(--accent-orange);
-            box-shadow: 0 0 0 0.2rem rgba(255, 107, 53, 0.25);
-        }
-
-        .btn-search {
-            background-color: var(--accent-blue);
-            border-color: var(--accent-blue);
-            color: white;
-        }
-
-        .btn-search:hover {
-            background-color: #357abd;
-            border-color: #357abd;
-            color: white;
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .sidebar {
-                transform: translateX(-100%);
-                transition: transform 0.3s ease;
-            }
-
-            .sidebar.show {
-                transform: translateX(0);
-            }
-
-            .main-content {
-                margin-left: 0;
-            }
-
-            .stats-container {
-                grid-template-columns: 1fr;
-            }
-
-            .alert {
-                margin-left: 10px;
-                margin-right: 10px;
-                font-size: 0.9rem;
-                padding: 12px 15px;
-            }
-
-            .alert .d-flex {
-                flex-direction: column;
-                align-items: flex-start !important;
-            }
-
-            .alert .btn-close {
-                align-self: flex-end;
-                margin-top: -10px;
-                margin-right: -10px;
-            }
-
-            .alert .flex-grow-1 {
-                margin-right: 30px;
-            }
-        }
-    </style>
-
-    <!-- Sidebar -->
-    <?php include '../includes/sidebar.php'; ?>
-
-    <!-- Main Content -->
-    <div class="main-content">
-        <div class="content-header">
-            <h1>Borrower's Management</h1>
-            <p>Manage borrower details, track borrowed items, and monitor return status.</p>
-        </div>
-
-        <!-- Low Stock Alerts -->
-        <?php if ($low_stock_count > 0 || $out_of_stock_count > 0): ?>
-            <div class="alert-card <?= $out_of_stock_count > 0 ? '' : 'warning' ?>">
-                <div class="d-flex align-items-center">
-                    <i class="fas fa-exclamation-triangle fa-2x me-3"></i>
-                    <div>
-                        <h5 class="mb-1">Stock Alert</h5>
-                        <p class="mb-0">
-                            <?php if ($out_of_stock_count > 0): ?>
-                                <strong><?= $out_of_stock_count ?></strong> items are out of stock
-                            <?php endif; ?>
-                            <?php if ($low_stock_count > 0): ?>
-                                <?= $out_of_stock_count > 0 ? ' and ' : '' ?>
-                                <strong><?= $low_stock_count ?></strong> items are running low
-                            <?php endif; ?>
-                        </p>
-                    </div>
-                </div>
-            </div>
-        <?php endif; ?>
-
-        <!-- Statistics Cards -->
-        <div class="stats-container">
-            <div class="stat-card">
-                <div class="stat-icon items">
-                    <i class="fas fa-boxes"></i>
-                </div>
-                <div class="stat-number"><?= $total_items ?></div>
-                <div class="stat-label">Total Borrowed Items</div>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon low-stock">
-                    <i class="fas fa-exclamation-triangle"></i>
-                </div>
-                <div class="stat-number"><?= $low_stock_count ?></div>
-                <div class="stat-label">Low Stock Borrowed Items</div>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon out-of-stock">
-                    <i class="fas fa-times-circle"></i>
-                </div>
-                <div class="stat-number"><?= $out_of_stock_count ?></div>
-                <div class="stat-label">Out of Stock Borrowed Items</div>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon movements">
-                    <i class="fas fa-exchange-alt"></i>
-                </div>
-                <div class="stat-number"><?= $stock_logs_result ? $stock_logs_result->num_rows : 0 ?></div>
-                <div class="stat-label">Recent Borrowed Movements</div>
-            </div>
-        </div>
-
-        <!-- Inventory Table -->
-        <div class="table-container">
-            <div class="table-header">
-                <h3>Borrowed Items</h3>
-                <div class="d-flex align-items-end gap-2">
-                    <form method="GET" class="d-flex align-items-end gap-2 mb-0">
-                        <div class="search-input">
-                            <label for="search" class="form-label mb-0 text-white">Search Item</label>
-                            <input type="text" id="search" name="search" class="form-control" placeholder="Search by item name..." value="<?= htmlspecialchars($search_term) ?>">
-                        </div>
-                        <div>
-                            <label for="sy_inv" class="form-label mb-0 text-white">School Year</label>
-                            <select id="sy_inv" name="sy_inv" class="form-select">
-                                <option value="">All</option>
-                                <?php foreach ($sy_years as $sy): ?>
-                                    <option value="<?= htmlspecialchars($sy) ?>" <?= ($sy_inv_raw === $sy) ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($sy) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="pt-4">
-                            <button type="submit" class="btn btn-search">
-                                <i class="fas fa-search"></i> Search
-                            </button>
-                            <?php if (!empty($search_term) || !empty($sy_inv_raw)): ?>
-                                <a href="borrowers_forms.php" class="btn btn-outline-light ms-2">
-                                    <i class="fas fa-times"></i> Clear
-                                </a>
-                            <?php endif; ?>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-
-            <!-- Approve/Received Modal -->
-            <div class="modal fade" id="receivedModal" tabindex="-1">
-                <div class="modal-dialog">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title">Mark as Received Items</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <form id="approveForm" action="../actions/mark_property_transaction.php" method="POST">
-                            <input type="hidden" id="approve-id" name="procurement_id" style="display: none;">
-                            <input type="hidden" id="approve-item-name" name="item_name" style="display: none;">
-                            <input type="hidden" id="approve-quantity" name="quantity" style="display: none;">
-                            <input type="hidden" id="approve-unit" name="unit" style="display: none;">
-                            <input type="hidden" id="approve-supplier" name="supplier" style="display: none;">
-                            <input type="hidden" id="approve-price" name="price" style="display: none;">
-                            <input type="hidden" id="approve-notes" name="notes" style="display: none;">
-                            <div class="modal-body">
-                                <div class="text-center mb-3">
-                                    <i class="fas fa-check-circle text-success" style="font-size: 3rem;"></i>
-                                </div>
-                                <p class="text-center">Are you sure you want to mark this item as received and add the item to the inventory?</p>
-                                <div class="text-center mb-3">
-                                    <strong id="display-item-name"></strong>
-                                </div>
-
-                                <div class="row g-3">
-                                    <div class="col-12">
-                                        <label class="form-label">Received Date</label>
-                                        <input type="date" name="received_date" class="form-control" value="<?= date('Y-m-d') ?>" required>
-                                    </div>
-                                    <div class="col-12">
-                                        <label class="form-label">Received Notes (Optional)</label>
-                                        <textarea name="received_notes" class="form-control" rows="3" placeholder="Any additional notes about the received items..."></textarea>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                <button type="submit" class="btn btn-success">Mark as Received</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <?php
-            // Pagination settings
-            $records_per_page = 10;
-            $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-            $offset = ($page - 1) * $records_per_page;
-
-            // Get total number of records
-            $count_sql = "SELECT COUNT(*) as total FROM borrowers_forms";
-            $count_result = $conn->query($count_sql);
-            $total_records = $count_result->fetch_assoc()['total'];
-            $total_pages = ceil($total_records / $records_per_page);
-
-            // Get inventory data with pagination (respect filters and join supplier)
-            $sql = "SELECT * 
-        FROM borrowers_forms
-        LIMIT $records_per_page OFFSET $offset";
-            $result = $conn->query($sql);
-            ?>
-
-            <style>
-                /* Responsive table styles */
-                .table-responsive {
-                    overflow-x: auto;
-                    -webkit-overflow-scrolling: touch;
-                }
-
-                @media (max-width: 991.98px) {
-
-                    .table th,
-                    .table td {
-                        white-space: nowrap;
-                        min-width: 120px;
-                    }
-
-                    .table thead {
-                        display: none;
-                    }
-
-                    .table,
-                    .table tbody,
-                    .table tr,
-                    .table td {
-                        display: block;
-                        width: 100%;
-                    }
-
-                    .table tr {
-                        margin-bottom: 1rem;
-                        border: 1px solid #dee2e6;
-                        border-radius: 0.25rem;
-                        position: relative;
-                        padding-top: 2.5rem;
-                    }
-
-                    .table td {
-                        text-align: right;
-                        padding-left: 50%;
-                        position: relative;
-                        border-bottom: 1px solid #dee2e6;
-                    }
-
-                    .table td::before {
-                        content: attr(data-label);
-                        position: absolute;
-                        left: 1rem;
-                        width: 45%;
-                        padding-right: 1rem;
-                        text-align: left;
-                        font-weight: bold;
-                        white-space: nowrap;
-                        overflow: hidden;
-                        text-overflow: ellipsis;
-                    }
-
-                    .table .actions {
-                        display: flex;
-                        justify-content: flex-end;
-                        padding: 0.5rem;
-                        border-bottom: none;
-                    }
-
-                    .table .actions::before {
-                        display: none;
-                    }
-
-                    .table .btn-group {
-                        flex-wrap: nowrap;
-                    }
-
-                    .table .btn {
-                        padding: 0.25rem 0.5rem;
-                        font-size: 0.8rem;
-                    }
-                }
-            </style>
-
-            <div class="table-responsive">
-                <div id="inventoryTable">
-                    <table class="table table-hover mb-0">
-                        <thead class="table-dark">
-                            <tr>
-                                <th>Item Name</th>
-                                <th>Current Stock</th>
-                                <th>Unit</th>
-                                <th>Supplier</th>
-                                <th>Location</th>
-                                <th>Last Updated</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if ($result && $result->num_rows > 0): ?>
-                                <?php while ($row = $result->fetch_assoc()): ?>
-                                    <?php
-                                    $stock_level = 'normal';
-                                    if ($row['current_stock'] == 0) {
-                                        $stock_level = 'out';
-                                    } elseif ($row['current_stock'] <= $row['reorder_level']) {
-                                        $stock_level = 'critical';
-                                    } elseif ($row['current_stock'] <= ($row['reorder_level'] * 1.5)) {
-                                        $stock_level = 'low';
-                                    }
-                                    ?>
-                                    <tr>
-                                        <td><?= htmlspecialchars($row['item_name']) ?></td>
-                                        <td class="text-center"><strong><?= $row['current_stock'] ?></strong></td>
-                                        <td><?= $row['unit'] ?></td>
-                                        <td><?= htmlspecialchars($row['supplier_name']) ?></td>
-                                        <td><?= htmlspecialchars($row['location'] ?? 'N/A') ?></td>
-                                        <td><?= date('M d, Y', strtotime($row['date_updated'])) ?></td>
-                                        <td>
-                                            <span class="badge bg-<?= $stock_level == 'out' ? 'danger' : ($stock_level == 'critical' ? 'warning' : 'success') ?>">
-                                                <?= ucfirst($stock_level) ?>
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <button class="btn btn-sm btn-success" title="Stock In" onclick="stockIn(<?= $row['inventory_id'] ?>)">
-                                                <i class="fas fa-plus"></i>
-                                            </button>
-                                            <button class="btn btn-sm btn-warning" title="Stock Out" onclick="stockOut(<?= $row['inventory_id'] ?>)">
-                                                <i class="fas fa-minus"></i>
-                                            </button>
-                                            <button class="btn btn-sm btn-info" title="Edit"
-                                                onclick="openEditInventoryModal(
-                                                <?= (int)$row['inventory_id'] ?>,
-                                                <?= json_encode($row['item_name']) ?>,
-                                                <?= json_encode($row['category']) ?>,
-                                                <?= json_encode($row['unit']) ?>,
-                                                <?= (int)$row['current_stock'] ?>,
-                                                <?= (int)$row['reorder_level'] ?>,
-                                                <?= json_encode($row['location'] ?? '') ?>,
-                                                <?= (int)$row['supplier_id'] ?>,
-                                                <?= (float)$row['unit_cost'] ?>
-                                            )">
-                                                <i class="fas fa-edit"></i>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                <?php endwhile; ?>
-                            <?php else: ?>
-                                <tr>
-                                    <td colspan="11" class="text-center py-4">
-                                        <i class="fas fa-boxes fa-3x text-muted mb-3"></i>
-                                        <p class="text-muted">No inventory items found</p>
-                                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addInventoryModal">
-                                            Add First Item
-                                        </button>
-                                    </td>
-                                </tr>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-
-                <?php if ($total_pages > 1): ?>
-                    <nav>
-                        <ul class="pagination justify-content-center mt-3" id="paginationContainer">
-                            <li class="page-item <?= ($page <= 1) ? 'disabled' : '' ?>">
-                                <a class="page-link" href="#" onclick="loadInventory(<?= $page - 1 ?>); return false;">&laquo;</a>
-                            </li>
-                            <?php for ($i = 1; $i <= $total_pages; $i++): ?>
-                                <li class="page-item <?= ($i == $page) ? 'active' : '' ?>">
-                                    <a class="page-link" href="#" onclick="loadInventory(<?= $i ?>); return false;"><?= $i ?></a>
-                                </li>
-                            <?php endfor; ?>
-                            <li class="page-item <?= ($page >= $total_pages) ? 'disabled' : '' ?>">
-                                <a class="page-link" href="#" onclick="loadInventory(<?= $page + 1 ?>); return false;">&raquo;</a>
-                            </li>
-                        </ul>
-                    </nav>
-                <?php endif; ?>
-
-
-                <div class="table-container">
-                    <div class="table-header">
-                        <h3>Borrowed Request List</h3>
-                        <form method="GET" class="d-flex align-items-end gap-2">
-                            <div>
-                                <label for="sy_recv" class="form-label mb-0 text-white">School Year</label>
-                                <select id="sy_recv" name="sy_recv" class="form-select" onchange="this.form.submit()">
-                                    <option value="">All</option>
-                                    <?php foreach ($sy_years as $sy): ?>
-                                        <option value="<?= htmlspecialchars($sy) ?>" <?= ($sy_recv_raw === $sy) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($sy) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-
-                            <div class="pt-4">
-                                <?php if (!empty($sy_recv_raw)): ?>
-                                    <a href="borrowers_forms.php?<?= http_build_query(array_diff_key($_GET, ['sy_recv' => true])) ?>" class="btn btn-outline-light">Reset</a>
-                                <?php endif; ?>
-                            </div>
-                        </form>
-                        <button class="btn btn-add text-dark" data-bs-toggle="modal" data-bs-target="#addInventoryModal">
-                            <i class="fas fa-plus"></i> Add Item</button>
-                    </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0 table-striped">
-                            <thead class="table-dark">
-                                <tr>
-                                    <th>Date Received</th>
-                                    <th>Invoice Number</th>
-                                    <th>Supplier</th>
-                                    <th>Sales Type</th>
-                                    <th>Category</th>
-                                    <th>Item Description</th>
-                                    <th>Quantity</th>
-                                    <th>Unit</th>
-                                    <th>Unit Price</th>
-                                    <th>Amount</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if ($result1 && $result1->num_rows > 0): ?>
-                                    <?php while ($row = $result1->fetch_assoc()): ?>
-                                        <?php
-                                        if ($row['sales_type'] == 0) {
-                                        } elseif ($row['sales_type']) {
-                                        } elseif ($row['sales_type']) {
-                                        }
-                                        ?>
-                                        <tr
-                                            data-supplier-id="<?= (int)($row['supplier_id'] ?? 0) ?>"
-                                            data-category="<?= htmlspecialchars($row['category'] ?? '') ?>"
-                                            data-description="<?= htmlspecialchars($row['item_name'] ?? '') ?>"
-                                            data-quantity="<?= (int)($row['quantity'] ?? 0) ?>"
-                                            data-unit="<?= htmlspecialchars($row['unit'] ?? '') ?>"
-                                            data-unit-price="<?= htmlspecialchars($row['unit_price'] ?? '0.00') ?>"
-                                            data-invoice="<?= htmlspecialchars($row['invoice_no'] ?? '') ?>">
-                                            <td><?= date('M d, Y', strtotime($row['date_created'])) ?></td>
-                                            <td><?= htmlspecialchars($row['invoice_no']) ?></td>
-                                            <td><?= htmlspecialchars($row['supplier_name']) ?></td>
-                                            <td><?= htmlspecialchars($row['sales_type']) ?></td>
-                                            <td><?= htmlspecialchars($row['category']) ?></td>
-                                            <td><?= htmlspecialchars($row['item_name']) ?></td>
-                                            <td><?= htmlspecialchars($row['quantity']) ?></td>
-                                            <td><?= htmlspecialchars($row['unit']) ?></td>
-                                            <td>₱ <?= htmlspecialchars($row['unit_price']) ?></td>
-                                            <td>₱ <?= htmlspecialchars($row['total_amount']) ?></td>
-                                            <td>
-                                                <span class="badge bg-success">
-                                                    <?= htmlspecialchars($row['status']) ?>
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <button type="button" class="btn btn-sm btn-success mark-received-btn" data-bs-toggle="modal" data-bs-target="#receivedModal" title="Mark as Received"
-                                                    data-transaction-id="<?= $row['procurement_id'] ?>"
-                                                    data-item-name="<?= htmlspecialchars($row['item_name']) ?>"
-                                                    data-category="<?= htmlspecialchars($row['category']) ?>"
-                                                    data-quantity="<?= $row['quantity'] ?>"
-                                                    data-unit="<?= htmlspecialchars($row['unit']) ?>"
-                                                    data-supplier-id="<?= $row['supplier_id'] ?>"
-                                                    data-unit-price="<?= $row['unit_price'] ?>"
-                                                    data-invoice="<?= htmlspecialchars($row['invoice_number'] ?? '') ?>"
-                                                    data-status="<?= htmlspecialchars($row['status']) ?>"
-                                                    data-receiver="<?= htmlspecialchars($row['receiver']) ?>">
-                                                    <i class="fas fa-check-circle"></i>
-                                                </button>
-
-
-                                                <!-- Add to Inventory button (submits mapped data to existing add endpoint)
-                                <button type="button" class="btn btn-sm btn-primary" onclick="addToInventoryFromRow(this)" title="Add to Inventory">
-                                    <i class="fas fa-plus-circle"></i>
-                                </button> -->
-                                            </td>
-                                        </tr>
-                                    <?php endwhile; ?>
-                                <?php else: ?>
-                                    <tr>
-                                        <td colspan="12" class="text-center py-4">
-                                            <i class="fas fa-boxes fa-3x text-muted mb-3"></i>
-                                            <p class="text-muted">No recieved items found</p>
-                                        </td>
-                                    </tr>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-
-                <!-- Stock Movement Logs -->
-                <div class="table-container">
-                    <div class="table-header">
-                        <h3>Recent Borrowed Movements</h3>
-                        <div class="d-flex align-items-end gap-2">
-                            <form method="GET" class="d-flex align-items-end gap-2 mb-0">
-                                <div>
-                                    <label for="sy_logs" class="form-label mb-0 text-white">School Year</label>
-                                    <select id="sy_logs" name="sy_logs" class="form-select" onchange="this.form.submit()">
-                                        <option value="">All</option>
-                                        <?php foreach ($sy_years as $sy): ?>
-                                            <option value="<?= htmlspecialchars($sy) ?>" <?= ($sy_logs_raw === $sy) ? 'selected' : '' ?>>
-                                                <?= htmlspecialchars($sy) ?>
-                                            </option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                                <div class="pt-4">
-                                    <?php if (!empty($sy_logs_raw)): ?>
-                                        <a href="borrowers_forms.php?<?= http_build_query(array_diff_key($_GET, ['sy_logs' => true])) ?>" class="btn btn-outline-light">Reset</a>
-                                    <?php endif; ?>
-                                </div>
-                            </form>
-                            <button class="btn btn-add text-dark" onclick="viewAllMovements()">
-                                <i class="fas fa-list"></i> View All
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-dark">
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Item</th>
-                                    <th>Type</th>
-                                    <th>Quantity</th>
-                                    <th>Previous Stock</th>
-                                    <th>New Stock</th>
-                                    <th>Receiver</th>
-                                    <th>Notes</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if ($stock_logs_result && $stock_logs_result->num_rows > 0): ?>
-                                    <?php while ($log = $stock_logs_result->fetch_assoc()): ?>
-                                        <tr>
-                                            <td><?= date('M d, Y H:i', strtotime($log['date_created'])) ?></td>
-                                            <td><?= htmlspecialchars($log['item_name']) ?></td>
-                                            <td>
-                                                <span class="badge bg-<?= $log['movement_type'] == 'IN' ? 'success' : 'warning' ?>">
-                                                    <?= $log['movement_type'] ?>
-                                                </span>
-                                            </td>
-                                            <td><?= $log['quantity'] ?></td>
-                                            <td><?= $log['previous_stock'] ?></td>
-                                            <td><?= $log['new_stock'] ?></td>
-                                            <td><?= htmlspecialchars($log['receiver'] ?? 'N/A') ?></td>
-                                            <td><?= htmlspecialchars($log['notes']) ?></td>
-                                        </tr>
-                                    <?php endwhile; ?>
-                                <?php else: ?>
-                                    <tr>
-                                        <td colspan="8" class="text-center py-4">
-                                            <i class="fas fa-history fa-3x text-muted mb-3"></i>
-                                            <p class="text-muted">No stock movements recorded</p>
-                                        </td>
-                                    </tr>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Add Inventory Modal -->
-            <div class="modal fade" id="addInventoryModal" tabindex="-1">
-                <div class="modal-dialog modal-lg">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title">Add New Borrower Request</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <form action="../actions/add_property.php" method="POST">
-                            <input type="hidden" name="receiver" value="Property Custodian">
-                            <div class="modal-body">
-                                <div class="row g-3">
-                                    <div class="col-md-6">
-                                        <label class="form-label">Item Name</label>
-                                        <input type="text" name="item_name" class="form-control" required>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Category</label>
-                                        <select name="category" class="form-select" required>
-                                            <option value="">Select Category</option>
-                                            <option value="Office Supplies">Office Supplies</option>
-                                            <option value="Electronics">Electronics</option>
-                                            <option value="Furniture">Furniture</option>
-                                            <option value="Tools">Tools</option>
-                                            <option value="Medical">Medical</option>
-                                            <option value="Food">Food</option>
-                                            <option value="Other">Other</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label">Initial Stock</label>
-                                        <input type="number" name="current_stock" class="form-control" required min="0">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label">Unit</label>
-                                        <select name="unit" class="form-select" required>
-                                            <option value="">Select Unit</option>
-                                            <option value="pc">Piece</option>
-                                            <option value="box">Box</option>
-                                            <option value="kg">Kilogram</option>
-                                            <option value="liter">Liter</option>
-                                            <option value="set">Set</option>
-                                            <option value="pack">Pack</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label">Reorder Level</label>
-                                        <input type="number" name="reorder_level" class="form-control" required min="0">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Supplier</label>
-                                        <select name="supplier_id" class="form-select" required>
-                                            <option value="">Select Supplier</option>
-                                            <?php
-                                            if ($suppliers_result) {
-                                                $suppliers_result->data_seek(0);
-                                                while ($supplier = $suppliers_result->fetch_assoc()):
-                                            ?>
-                                                    <option value="<?= $supplier['supplier_id'] ?>">
-                                                        <?= htmlspecialchars($supplier['supplier_name']) ?>
-                                                    </option>
-                                            <?php
-                                                endwhile;
-                                            }
-                                            ?>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Unit Cost</label>
-                                        <input type="number" name="unit_cost" step="0.01" class="form-control" required>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Location</label>
-                                        <input type="text" name="location" class="form-control" placeholder="e.g., Storage Room A">
-                                    </div>
-                                    <div class="col-12">
-                                        <label class="form-label">Description</label>
-                                        <textarea name="description" class="form-control" rows="3"></textarea>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                <button type="submit" class="btn btn-primary">Add Item</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Stock Movement Modal -->
-            <div class="modal fade" id="stockMovementModal" tabindex="-1">
-                <div class="modal-dialog">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title">Stock Movement</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <form id="stockMovementForm" action="../actions/stock_movement.php" method="POST">
-                            <div class="modal-body">
-                                <input type="hidden" name="inventory_id" id="movement_inventory_id">
-                                <input type="hidden" name="movement_type" id="movement_type">
-
-                                <div class="mb-3">
-                                    <label class="form-label">Item</label>
-                                    <input type="text" id="movement_item_name" class="form-control" readonly>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Movement Type</label>
-                                    <div class="d-flex gap-2">
-                                        <button type="button" class="btn btn-success flex-fill movement-btn" id="stockInBtn" onclick="setMovementType('IN')">
-                                            <i class="fas fa-plus"></i> Stock In
-                                        </button>
-                                        <button type="button" class="btn btn-warning flex-fill movement-btn" id="stockOutBtn" onclick="setMovementType('OUT')">
-                                            <i class="fas fa-minus"></i> Stock Out
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Quantity</label>
-                                    <input type="number" name="quantity" class="form-control" required min="1">
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label">Notes</label>
-                                    <textarea name="notes" class="form-control" rows="3"></textarea>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                <button type="submit" class="btn btn-primary">Record Movement</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Hidden form for Add to Inventory from Received row -->
-            <form id="addInventoryHiddenForm" action="../actions/add_property.php" method="POST" style="display:none;">
-                <input type="hidden" name="procurement_id" id="ai_procurement_id">
-                <input type="hidden" name="item_name" id="ai_item_name">
-                <input type="hidden" name="category" id="ai_category">
-                <input type="hidden" name="current_stock" id="ai_current_stock">
-                <input type="hidden" name="unit" id="ai_unit">
-                <input type="hidden" name="reorder_level" id="ai_reorder_level" value="0">
-                <input type="hidden" name="supplier_id" id="ai_supplier_id">
-                <input type="hidden" name="unit_cost" id="ai_unit_cost">
-                <input type="hidden" name="location" id="ai_location" value="Warehouse">
-                <input type="hidden" name="description" id="ai_description">
-                <input type="hidden" name="status" id="ai_status">
-                <input type="hidden" name="receiver" id="ai_receiver" value="Property Custodian">
-            </form>
-
-            <!-- Edit Inventory Modal -->
-            <div class="modal fade" id="editInventoryModal" tabindex="-1">
-                <div class="modal-dialog">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title">Edit Inventory Item</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <form id="editInventoryForm" action="../actions/edit_property.php" method="POST">
-                            <div class="modal-body">
-                                <input type="hidden" name="inventory_id" id="ei_inventory_id">
-                                <div class="mb-3">
-                                    <label class="form-label">Item Name</label>
-                                    <input type="text" class="form-control" name="item_name" id="ei_item_name" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Category</label>
-                                    <input type="text" class="form-control" name="category" id="ei_category" required>
-                                </div>
-                                <div class="row g-2">
-                                    <div class="col-md-6">
-                                        <label class="form-label">Current Stock</label>
-                                        <input type="number" class="form-control" name="current_stock" id="ei_current_stock" min="0" required>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Reorder Level</label>
-                                        <input type="number" class="form-control" name="reorder_level" id="ei_reorder_level" min="0" required>
-                                    </div>
-                                </div>
-                                <div class="row g-2 mt-2">
-                                    <div class="col-md-6">
-                                        <label class="form-label">Unit</label>
-                                        <select name="unit" id="ei_unit" class="form-select" required>
-                                            <option value="">--Select Unit--</option>
-                                            <option value="units">Units</option>
-                                            <option value="packs">Packs</option>
-                                            <option value="boxes">Boxes</option>
-                                            <option value="sets">Sets</option>
-                                            <option value="reams">Reams</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Unit Cost</label>
-                                        <input type="number" step="0.01" class="form-control" name="unit_cost" id="ei_unit_cost" required>
-                                    </div>
-                                </div>
-                                <div class="row g-2 mt-2">
-                                    <div class="col-md-6">
-                                        <label class="form-label">Supplier</label>
-                                        <select class="form-select" name="supplier_id" id="ei_supplier_id" required>
-                                            <option value="">Select Supplier</option>
-                                            <?php
-                                            if ($suppliers_result) {
-                                                $suppliers_result->data_seek(0);
-                                                while ($supplier = $suppliers_result->fetch_assoc()):
-                                            ?>
-                                                    <option value="<?= $supplier['supplier_id'] ?>"><?= htmlspecialchars($supplier['supplier_name']) ?></option>
-                                            <?php endwhile;
-                                            } ?>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label">Location</label>
-                                        <input type="text" class="form-control" name="location" id="ei_location">
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                <button type="submit" class="btn btn-primary">Save Changes</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Session Message Modal -->
-            <div class="modal fade" id="sessionMessageModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content">
-                        <div class="modal-header" id="sessionModalHeader">
-                            <h5 class="modal-title" id="sessionModalTitle">Message</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <div class="modal-body text-center">
-                            <div id="sessionModalIcon" class="mb-3">
-                                <!-- Icon will be set by JavaScript -->
-                            </div>
-                            <p id="sessionModalMessage" class="mb-0">
-                                <!-- Message will be set by JavaScript -->
-                            </p>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-
-            <script>
-                // Session message variables
-                var sessionMessage = '<?= addslashes($session_message) ?>';
-                var sessionError = '<?= addslashes($session_error) ?>';
-
-                $(document).ready(function() {
-                    // Show session message modal if there are messages
-                    if (sessionMessage || sessionError) {
-                        showSessionMessageModal();
-                    }
-
-                    // Enable Enter key search
-                    $('#search').on('keypress', function(e) {
-                        if (e.which === 13) { // Enter key
-                            $(this).closest('form').submit();
-                        }
-                    });
-
-                    // Real-time search with debounce (optional enhancement)
-                    let searchTimeout;
-                    $('#search').on('input', function() {
-                        clearTimeout(searchTimeout);
-                        const searchValue = $(this).val();
-
-                        searchTimeout = setTimeout(function() {
-                            if (searchValue.length === 0 || searchValue.length >= 2) {
-                                // Auto-submit for empty searches or searches with 2+ characters
-                                $('#search').closest('form').submit();
-                            }
-                        }, 500); // Wait 500ms after user stops typing
-                    });
-
-                    // Mark as Received Modal functionality
-                    // Mark as Received Modal functionality
-                    $('.mark-received-btn').on('click', function() {
-                        const button = $(this);
-                        const transactionId = button.data('transaction-id');
-                        const itemName = button.data('item-name');
-                        const quantity = button.data('quantity');
-                        const unit = button.data('unit');
-                        const supplier = button.data('supplier');
-                        const unitPrice = button.data('unit-price');
-                        const notes = button.data('notes');
-                        const receiver = button.data('receiver');
-
-                        // Populate hidden fields
-                        $('#approve-id').val(transactionId);
-                        $('#approve-item-name').val(itemName);
-                        $('#approve-quantity').val(quantity);
-                        $('#approve-unit').val(unit);
-                        $('#approve-supplier').val(supplier);
-                        $('#approve-price').val(unitPrice);
-                        $('#approve-notes').val(notes);
-                        $('#approve-receiver').val(receiver);
-                        // Display item name in modal
-                        $('#display-item-name').text(itemName);
-
-                        console.log('Mark as Received modal populated with:', {
-                            id: transactionId,
-                            itemName: itemName,
-                            quantity: quantity,
-                            unit: unit,
-                            supplier: supplier,
-                            unitPrice: unitPrice,
-                            notes: notes,
-                            receiver: receiver
-                        });
-                    });
-                });
-
-                // Function to show session message modal
-                function showSessionMessageModal() {
-                    var modal = new bootstrap.Modal(document.getElementById('sessionMessageModal'));
-                    var header = document.getElementById('sessionModalHeader');
-                    var title = document.getElementById('sessionModalTitle');
-                    var icon = document.getElementById('sessionModalIcon');
-                    var message = document.getElementById('sessionModalMessage');
-
-                    if (sessionMessage) {
-                        // Success message
-                        header.className = 'modal-header bg-success text-white';
-                        title.textContent = 'Success';
-                        icon.innerHTML = '<i class="fas fa-check-circle text-success" style="font-size: 3rem;"></i>';
-                        message.textContent = sessionMessage;
-                    } else if (sessionError) {
-                        // Error message
-                        header.className = 'modal-header bg-danger text-white';
-                        title.textContent = 'Error';
-                        icon.innerHTML = '<i class="fas fa-exclamation-triangle text-danger" style="font-size: 3rem;"></i>';
-                        message.textContent = sessionError;
-                    }
-
-                    modal.show();
-                }
-
-                // Function to change status from Pending to Received
-                window.changeStatusToReceived = function() {
-                    const procurementId = $('#approve-id').val();
-                    const itemName = $('#approve-item-name').val();
-
-                    if (!procurementId) {
-                        alert('Error: Procurement ID not found');
-                        return;
-                    }
-
-                    if (confirm(`Are you sure you want to change the status of "${itemName}" from Pending to Received?`)) {
-                        // Send AJAX request to change status
-                        $.ajax({
-                            url: '../actions/change_procurement_status.php',
-                            type: 'POST',
-                            data: {
-                                procurement_id: procurementId,
-                                new_status: 'Received'
-                            },
-                            dataType: 'json',
-                            success: function(response) {
-                                if (response.success) {
-                                    alert('Status changed successfully from Pending to Received!');
-                                    // Close the modal
-                                    $('#receivedModal').modal('hide');
-                                    // Reload the page to reflect changes
-                                    location.reload();
-                                } else {
-                                    alert('Error changing status: ' + response.message);
-                                }
-                            },
-                            error: function() {
-                                alert('Error occurred while changing the status');
-                            }
-                        });
-                    }
-                };
-
-                function stockIn(inventoryId) {
-                    document.getElementById('movement_inventory_id').value = inventoryId;
-                    document.getElementById('movement_type').value = 'IN';
-                    fetchItemDetails(inventoryId);
-                    const smModal = new bootstrap.Modal(document.getElementById('stockMovementModal'));
-                    smModal.show();
-                    // Set the movement type and highlight the button after modal is shown
-                    setTimeout(() => {
-                        setMovementType('IN');
-                    }, 100);
-                }
-
-                function stockOut(inventoryId) {
-                    document.getElementById('movement_inventory_id').value = inventoryId;
-                    document.getElementById('movement_type').value = 'OUT';
-                    fetchItemDetails(inventoryId);
-                    const smModal = new bootstrap.Modal(document.getElementById('stockMovementModal'));
-                    smModal.show();
-                    // Set the movement type and highlight the button after modal is shown
-                    setTimeout(() => {
-                        setMovementType('OUT');
-                    }, 100);
-                }
-
-                function fetchItemDetails(inventoryId) {
-                    $.ajax({
-                        url: '../actions/get_inventory_item.php',
-                        type: 'GET',
-                        data: {
-                            inventory_id: inventoryId
-                        },
-                        dataType: 'json',
-                        success: function(response) {
-                            if (response.success) {
-                                $('#movement_item_name').val(response.item.item_name);
-                            } else {
-                                $('#movement_item_name').val('Item not found');
-                            }
-                        },
-                        error: function() {
-                            $('#movement_item_name').val('Error loading item');
-                        }
-                    });
-                }
-
-                function setMovementType(type) {
-                    $('#movement_type').val(type);
-
-                    // Remove active class from all movement buttons
-                    $('.movement-btn').removeClass('active btn-outline-success btn-outline-warning');
-
-                    if (type === 'IN') {
-                        $('#stockInBtn').addClass('active');
-                        $('#stockInBtn').addClass('btn-outline-success');
-                        $('#stockOutBtn').removeClass('btn-outline-warning');
-                    } else {
-                        $('#stockOutBtn').addClass('active');
-                        $('#stockOutBtn').addClass('btn-outline-warning');
-                        $('#stockInBtn').removeClass('btn-outline-success');
-                    }
-                }
-
-                function viewItem(inventoryId) {
-                    // Implement view item details functionality
-                    console.log('View item:', inventoryId);
-                }
-
-                function viewAllMovements() {
-                    // Implement view all movements functionality
-                    console.log('View all movements');
-                }
-
-                // Add to Inventory from Acquired Supplies Items row
-                function addToInventoryFromRow(button) {
-                    const row = button.closest('tr');
-                    if (!row) {
-                        alert('Error: Could not find table row');
-                        return;
-                    }
-
-                    const procurementId = row.getAttribute('data-transaction-id') || '';
-                    const itemName = row.getAttribute('data-description') || '';
-                    const category = row.getAttribute('data-category') || '';
-                    const quantity = row.getAttribute('data-quantity') || '0';
-                    const unit = row.getAttribute('data-unit') || '';
-                    const supplierId = row.getAttribute('data-supplier-id') || '';
-                    const unitPrice = row.getAttribute('data-unit-price') || '0';
-                    const status = row.getAttribute('data-status') || '';
-                    const receiver = row.getAttribute('data-receiver') || '';
-
-                    // Debug: Log all retrieved values
-                    console.log('Retrieved data from row:', {
-                        procurementId: procurementId,
-                        itemName: itemName,
-                        category: category,
-                        unit: unit,
-                        quantity: quantity,
-                        supplierId: supplierId,
-                        unitPrice: unitPrice,
-                        status: status,
-                        receiver: receiver
-                    });
-
-                    // More lenient validation - only check for truly essential fields
-                    if (!itemName || itemName === 'N/A') {
-                        alert('Error: Item name is missing or invalid.');
-                        return;
-                    }
-
-                    // Set defaults for missing fields
-                    const finalCategory = category && category !== 'N/A' ? category : 'General';
-                    const finalUnit = unit && unit !== '' ? unit : 'pc';
-                    const finalQuantity = quantity && quantity !== '0' ? quantity : '1';
-
-                    // Fill hidden form
-                    document.getElementById('ai_item_name').value = itemName;
-                    document.getElementById('ai_category').value = finalCategory;
-                    document.getElementById('ai_current_stock').value = finalQuantity;
-                    document.getElementById('ai_unit').value = finalUnit;
-                    document.getElementById('ai_status').value = status;
-                    document.getElementById('ai_supplier_id').value = supplierId;
-                    document.getElementById('ai_unit_cost').value = unitPrice;
-                    document.getElementById('ai_reorder_level').value = Math.max(1, Math.floor(finalQuantity * 0.2));
-                    document.getElementById('ai_description').value = `From invoice ${row.getAttribute('data-invoice') || ''}`;
-                    document.getElementById('ai_procurement_id').value = procurementId;
-                    document.getElementById('ai_receiver').value = 'Property Custodian';
-                    // Debug: Log the final values being submitted
-                    console.log('Final values being submitted:', {
-                        item_name: itemName,
-                        category: finalCategory,
-                        current_stock: finalQuantity,
-                        unit: finalUnit,
-                        supplier_id: supplierId,
-                        unit_cost: unitPrice,
-                        reorder_level: Math.max(1, Math.floor(finalQuantity * 0.2)),
-                        status: status,
-                        receiver: receiver
-                    });
-
-                    // Submit
-                    document.getElementById('addInventoryHiddenForm').submit();
-                }
-
-                // Open Edit Inventory modal with data
-                function openEditInventoryModal(id, name, category, unit, stock, reorder, location, supplierId, unitCost) {
-                    document.getElementById('ei_inventory_id').value = id;
-                    document.getElementById('ei_item_name').value = name;
-                    document.getElementById('ei_category').value = category;
-                    document.getElementById('ei_unit').value = unit;
-                    document.getElementById('ei_current_stock').value = stock;
-                    document.getElementById('ei_reorder_level').value = reorder;
-                    document.getElementById('ei_location').value = location || '';
-                    document.getElementById('ei_supplier_id').value = supplierId || '';
-                    document.getElementById('ei_unit_cost').value = unitCost || 0;
-                    const modal = new bootstrap.Modal(document.getElementById('editInventoryModal'));
-                    modal.show();
-                }
-
-                function loadInventory(page = 1) {
-                    // Update URL without page reload
-                    const url = new URL(window.location);
-                    url.searchParams.set('page', page);
-                    window.history.pushState({}, '', url);
-
-                    // Show loading overlay with animation
-                    const tableContainer = document.querySelector('.table-container');
-                    const loadingOverlay = document.createElement('div');
-                    loadingOverlay.id = 'loadingOverlay';
-                    loadingOverlay.style.cssText = `
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(255, 255, 255, 0.8);
-            display: flex;
+        .contact-bar {
+            flex-wrap: wrap;
             justify-content: center;
-            align-items: center;
-            z-index: 1050;
-            border-radius: 8px;
-        `;
-
-                    // Create loading spinner
-                    const spinner = document.createElement('div');
-                    spinner.className = 'spinner-border text-primary';
-                    spinner.style.width = '3rem';
-                    spinner.style.height = '3rem';
-                    spinner.role = 'status';
-
-                    const spinnerText = document.createElement('span');
-                    spinnerText.className = 'visually-hidden';
-                    spinnerText.textContent = 'Loading...';
-
-                    spinner.appendChild(spinnerText);
-                    loadingOverlay.appendChild(spinner);
-
-                    // Add loading text
-                    const loadingText = document.createElement('div');
-                    loadingText.className = 'ms-3';
-                    loadingText.style.fontWeight = '600';
-                    loadingText.style.color = '#0d6efd';
-                    loadingText.textContent = 'Loading inventory data...';
-                    loadingOverlay.appendChild(loadingText);
-
-                    // Add to container with relative positioning
-                    tableContainer.style.position = 'relative';
-                    tableContainer.appendChild(loadingOverlay);
-
-                    // Disable pagination buttons during load
-                    const paginationLinks = document.querySelectorAll('.page-link');
-                    paginationLinks.forEach(link => {
-                        link.style.pointerEvents = 'none';
-                        link.style.opacity = '0.6';
-                    });
-
-                    // Get current URL parameters to maintain search and filters
-                    const currentParams = new URLSearchParams(window.location.search);
-                    currentParams.set('ajax', '1');
-                    currentParams.set('page', page);
-
-                    // Fetch the page content
-                    fetch("borrowers_forms.php?" + currentParams.toString())
-                        .then(response => response.text())
-                        .then(data => {
-                            // Remove loading overlay
-                            if (loadingOverlay.parentNode) {
-                                loadingOverlay.parentNode.removeChild(loadingOverlay);
-                            }
-
-                            // Re-enable pagination buttons
-                            paginationLinks.forEach(link => {
-                                link.style.pointerEvents = '';
-                                link.style.opacity = '';
-                            });
-
-                            // Extract just the table content from the response
-                            const temp = document.createElement('div');
-                            temp.innerHTML = data;
-                            const newTable = temp.querySelector('#inventoryTable');
-                            const newPagination = temp.querySelector('#paginationContainer');
-
-                            if (newTable) {
-                                document.getElementById("inventoryTable").innerHTML = newTable.innerHTML;
-                            }
-                            if (newPagination) {
-                                document.querySelector("#paginationContainer").innerHTML = newPagination.innerHTML;
-                            }
-
-                            // Update active state
-                            document.querySelectorAll('.page-item').forEach(item => {
-                                item.classList.remove('active');
-                                if (item.querySelector('a')?.textContent == page) {
-                                    item.classList.add('active');
-                                }
-                            });
-
-                            // Smooth scroll to top of table
-                            const table = document.querySelector('.table-responsive');
-                            if (table) {
-                                table.scrollIntoView({
-                                    behavior: 'smooth',
-                                    block: 'start'
-                                });
-                            }
-                        })
-                        .catch(error => {
-                            console.error("Error:", error);
-                            // Remove loading overlay on error
-                            if (loadingOverlay.parentNode) {
-                                loadingOverlay.parentNode.removeChild(loadingOverlay);
-                            }
-
-                            // Show error message
-                            const errorDiv = document.createElement('div');
-                            errorDiv.className = 'alert alert-danger mt-3';
-                            errorDiv.innerHTML = `
-                    <i class="fas fa-exclamation-triangle me-2"></i>
-                    Error loading content. Please try again.
-                    <button class="btn btn-sm btn-outline-danger ms-2" onclick="loadInventory(${page})">
-                        <i class="fas fa-sync-alt"></i> Retry
-                    </button>
-                `;
-
-                            const tableContainer = document.querySelector('.table-responsive');
-                            if (tableContainer) {
-                                tableContainer.parentNode.insertBefore(errorDiv, tableContainer.nextSibling);
-                            }
-                        });
-                }
-
-                // Handle browser back/forward buttons
-                window.addEventListener('popstate', function() {
-                    const urlParams = new URLSearchParams(window.location.search);
-                    const page = urlParams.get('page') || 1;
-                    loadInventory(parseInt(page));
-                });
-
-                // Load initial page
-                document.addEventListener("DOMContentLoaded", function() {
-                    const urlParams = new URLSearchParams(window.location.search);
-                    const page = urlParams.get('page') || 1;
-                    loadInventory(parseInt(page));
-                });
-            </script>
-        <?php endif; ?>
-
-        <?php
-        if (!$isAjax) {
-            include '../includes/footer.php';
-        } else {
-            // For AJAX requests, output only the table content
-            // Re-execute pagination logic for AJAX
-            $records_per_page = 10;
-            $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-            $offset = ($page - 1) * $records_per_page;
-
-            // Re-process search and filters for AJAX
-            $search_term_ajax = trim($_GET['search'] ?? '');
-            $sy_inv_raw_ajax = $_GET['sy_inv'] ?? '';
-
-            // Rebuild WHERE conditions for AJAX
-            $inv_where_conditions_ajax = [];
-            $inv_where_conditions_ajax[] = "pi.receiver = 'Property Custodian'";
-
-            if (!empty($search_term_ajax)) {
-                $search_escaped_ajax = $conn->real_escape_string($search_term_ajax);
-                $inv_where_conditions_ajax[] = "pi.item_name LIKE '%$search_escaped_ajax%'";
-            }
-
-            list($sy_inv_start_ajax, $sy_inv_end_ajax) = parse_school_year_range($sy_inv_raw_ajax);
-            if ($sy_inv_start_ajax && $sy_inv_end_ajax) {
-                $start_esc_ajax = $conn->real_escape_string($sy_inv_start_ajax);
-                $end_esc_ajax = $conn->real_escape_string($sy_inv_end_ajax);
-                $inv_where_conditions_ajax[] = "pi.date_created >= '$start_esc_ajax' AND pi.date_created <= '$end_esc_ajax'";
-            }
-
-            $inv_where_ajax = !empty($inv_where_conditions_ajax) ? ' WHERE ' . implode(' AND ', $inv_where_conditions_ajax) : '';
-
-            // Get total number of records
-            $count_sql = "SELECT COUNT(*) as total FROM borrowers_forms pi $inv_where_ajax";
-            $count_result = $conn->query($count_sql);
-            $total_records = $count_result->fetch_assoc()['total'];
-            $total_pages = ceil($total_records / $records_per_page);
-
-            // Get inventory data with pagination
-            $sql = "SELECT pi.*, s.supplier_name 
-            FROM borrowers_forms pi 
-            LEFT JOIN supplier s ON pi.supplier_id = s.supplier_id 
-            $inv_where_ajax
-            ORDER BY pi.date_created DESC
-            LIMIT $records_per_page OFFSET $offset";
-            $result = $conn->query($sql);
-
-            // Output only the table and pagination
-            echo '<div id="inventoryTable">';
-            echo '<table class="table table-hover mb-0">';
-            echo '<thead class="table-dark">';
-            echo '<tr><th>Item Name</th><th>Current Stock</th><th>Unit</th><th>Supplier</th><th>Location</th><th>Last Updated</th><th>Status</th><th>Actions</th></tr>';
-            echo '</thead><tbody>';
-
-            if ($result && $result->num_rows > 0) {
-                while ($row = $result->fetch_assoc()) {
-                    $stock_level = 'normal';
-                    if ($row['current_stock'] == 0) {
-                        $stock_level = 'out';
-                    } elseif ($row['current_stock'] <= $row['reorder_level']) {
-                        $stock_level = 'critical';
-                    } elseif ($row['current_stock'] <= ($row['reorder_level'] * 1.5)) {
-                        $stock_level = 'low';
-                    }
-
-                    echo '<tr>';
-                    echo '<td>' . htmlspecialchars($row['item_name']) . '</td>';
-                    echo '<td class="text-center"><strong>' . $row['current_stock'] . '</strong></td>';
-                    echo '<td>' . $row['unit'] . '</td>';
-                    echo '<td>' . htmlspecialchars($row['supplier_name']) . '</td>';
-                    echo '<td>' . htmlspecialchars($row['location'] ?? 'N/A') . '</td>';
-                    echo '<td>' . date('M d, Y', strtotime($row['date_updated'])) . '</td>';
-                    echo '<td><span class="badge bg-' . ($stock_level == 'out' ? 'danger' : ($stock_level == 'critical' ? 'warning' : 'success')) . '">' . ucfirst($stock_level) . '</span></td>';
-                    echo '<td>';
-                    echo '<button class="btn btn-sm btn-success" title="Stock In" onclick="stockIn(' . $row['inventory_id'] . ')"><i class="fas fa-plus"></i></button>';
-                    echo '<button class="btn btn-sm btn-warning" title="Stock Out" onclick="stockOut(' . $row['inventory_id'] . ')"><i class="fas fa-minus"></i></button>';
-                    echo '<button class="btn btn-sm btn-info" title="Edit" onclick=\'openEditInventoryModal(' . (int)$row['inventory_id'] . ', ' . json_encode($row['item_name']) . ', ' . json_encode($row['category']) . ', ' . json_encode($row['unit']) . ', ' . (int)$row['current_stock'] . ', ' . (int)$row['reorder_level'] . ', ' . json_encode($row['location'] ?? '') . ', ' . json_encode((int)$row['supplier_id']) . ', ' . json_encode((float)$row['unit_cost']) . ')\'><i class="fas fa-edit"></i></button>';
-                    echo '</td></tr>';
-                }
-            } else {
-                echo '<tr><td colspan="8" class="text-center py-4"><i class="fas fa-boxes fa-3x text-muted mb-3"></i><p class="text-muted">No inventory items found</p></td></tr>';
-            }
-
-            echo '</tbody></table></div>';
-
-            // Output pagination
-            if ($total_pages > 1) {
-                echo '<nav><ul class="pagination justify-content-center mt-3" id="paginationContainer">';
-                echo '<li class="page-item ' . (($page <= 1) ? 'disabled' : '') . '">';
-                echo '<a class="page-link" href="#" onclick="loadInventory(' . ($page - 1) . '); return false;">&laquo;</a></li>';
-                for ($i = 1; $i <= $total_pages; $i++) {
-                    echo '<li class="page-item ' . (($i == $page) ? 'active' : '') . '">';
-                    echo '<a class="page-link" href="#" onclick="loadInventory(' . $i . '); return false;">' . $i . '</a></li>';
-                }
-                echo '<li class="page-item ' . (($page >= $total_pages) ? 'disabled' : '') . '">';
-                echo '<a class="page-link" href="#" onclick="loadInventory(' . ($page + 1) . '); return false;">&raquo;</a></li>';
-                echo '</ul></nav>';
-            }
-            exit;
         }
-        ?>
+
+        .borrower-content {
+            padding-right: 24px;
+            padding-left: 24px;
+        }
+    }
+
+    @media (max-width: 650px) {
+        .main-content {
+            padding: 12px 8px;
+        }
+
+        .form-toolbar {
+            flex-wrap: wrap;
+        }
+
+        .letterhead {
+            grid-template-columns: 68px minmax(0, 1fr) 72px;
+            gap: 5px;
+        }
+
+        .letterhead-logo {
+            width: 58px;
+            height: 54px;
+        }
+
+        .accreditation {
+            font-size: 7px;
+        }
+
+        .document-control {
+            width: 72px;
+            padding: 4px 2px;
+            font-size: 9px;
+        }
+
+        .letterhead-title p {
+            font-size: 10px;
+        }
+
+        .contact-bar {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 9px;
+        }
+
+        .contact-bar span {
+            white-space: normal;
+        }
+
+        .borrower-content {
+            padding: 8px 12px 18px;
+        }
+
+        .borrower-fields {
+            grid-template-columns: 1fr;
+            gap: 6px;
+        }
+
+        .field-purpose {
+            grid-column: auto;
+        }
+
+        .borrower-items {
+            font-size: 11px;
+        }
+
+        .borrower-items th {
+            font-size: 11px;
+        }
+
+        .signature-section {
+            grid-template-columns: 1fr 1fr;
+            row-gap: 16px;
+        }
+
+        .recommendation-block {
+            grid-column: 1 / -1;
+        }
+    }
+
+    @media print {
+        @page {
+            size: A4 portrait;
+            margin: 6mm;
+        }
+
+        html,
+        body {
+            width: 100%;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            color: #111 !important;
+            font-family: Arial, Helvetica, sans-serif !important;
+            font-size: 9pt !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .sidebar,
+        .mobile-sidebar-toggle,
+        .mobile-sidebar-backdrop,
+        .mobile-sidebar-drawer,
+        .main-content {
+            display: none !important;
+        }
+
+        .print-copies {
+            display: grid !important;
+            width: 198mm !important;
+            height: 284mm !important;
+            margin: 0 auto !important;
+            grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+            box-sizing: border-box !important;
+        }
+
+        .borrower-sheet.print-copy {
+            display: block !important;
+            width: 100% !important;
+            height: 142mm !important;
+            max-width: none !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 0.5mm !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+            border: 0 !important;
+            box-shadow: none !important;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
+
+        .borrower-sheet.print-copy:first-child {
+            border-bottom: 0.3mm dashed #555 !important;
+            padding-bottom: 1mm !important;
+        }
+
+        .borrower-sheet.print-copy:last-child {
+            padding-top: 1mm !important;
+        }
+
+        .letterhead {
+            grid-template-columns: 23mm minmax(0, 1fr) 24mm !important;
+            gap: 1mm !important;
+            padding: 1mm 0 !important;
+        }
+
+        .letterhead-logo {
+            width: 18mm !important;
+            height: 15mm !important;
+        }
+
+        .accreditation {
+            margin-top: 0.3mm !important;
+            font-size: 4.5pt !important;
+        }
+
+        .letterhead-title h1 {
+            font-size: 15pt !important;
+            line-height: 1 !important;
+        }
+
+        .letterhead-title h2 {
+            margin: 0.7mm 0 0.3mm !important;
+            font-size: 8pt !important;
+        }
+
+        .letterhead-title p {
+            font-size: 6pt !important;
+        }
+
+        .document-control {
+            width: 22mm !important;
+            padding: 0.8mm 0.5mm !important;
+            font-size: 5.5pt !important;
+            line-height: 1.3 !important;
+        }
+
+        .contact-bar {
+            min-height: 5mm !important;
+            margin: 0 !important;
+            padding: 1mm 1.5mm !important;
+            gap: 1mm !important;
+            font-size: 5pt !important;
+        }
+
+        .borrower-content {
+            padding: 1mm 4mm 0 !important;
+        }
+
+        .form-heading {
+            margin: 2.5mm 0 0.5mm !important;
+            font-size: 10pt !important;
+            line-height: 1.1 !important;
+        }
+
+        .form-subtitle {
+            margin: 0 0 0.8mm !important;
+            font-size: 6.5pt !important;
+        }
+
+        .borrower-fields {
+            grid-template-columns: 1.25fr 0.9fr !important;
+            column-gap: 7mm !important;
+            row-gap: 0 !important;
+            margin: 0 0 2.5mm !important;
+        }
+
+        .field-row {
+            gap: 0.7mm !important;
+            font-size: 6.5pt !important;
+            line-height: 1.3 !important;
+        }
+
+        .field-row input {
+            min-height: 3.5mm !important;
+            padding: 0 0.5mm !important;
+            border-bottom: 0.2mm solid #111 !important;
+            background: transparent !important;
+            color: #111 !important;
+            font-size: 6.5pt !important;
+        }
+
+        .field-row input::placeholder,
+        .borrower-items input::placeholder {
+            color: transparent !important;
+        }
+
+        .borrower-items {
+            font-size: 6.5pt !important;
+        }
+
+        .borrower-items th,
+        .borrower-items td {
+            border: 0.2mm solid #111 !important;
+            background: #fff !important;
+            color: #111 !important;
+        }
+
+        .borrower-items th {
+            height: 5mm !important;
+            padding: 0.3mm 0.5mm !important;
+            font-size: 6.5pt !important;
+        }
+
+        .borrower-items td {
+            height: 5.3mm !important;
+            padding: 0 !important;
+        }
+
+        .borrower-items input {
+            height: 5mm !important;
+            padding: 0 0.5mm !important;
+            font-size: 6.5pt !important;
+        }
+
+        .replacement-note {
+            margin: 3mm 0 2.5mm !important;
+            font-size: 7pt !important;
+            line-height: 1.2 !important;
+        }
+
+        .signature-section {
+            grid-template-columns: 1fr 1fr 2.2fr 1.45fr !important;
+            gap: 2.5mm !important;
+            margin-top: 0 !important;
+        }
+
+        .signature-title {
+            min-height: 5mm !important;
+            margin: 0 0 1mm !important;
+            font-size: 6.5pt !important;
+        }
+
+        .signature-line {
+            height: 3.5mm !important;
+            margin-bottom: 0.7mm !important;
+            border-bottom: 0.2mm solid #111 !important;
+        }
+
+        .signature-role {
+            font-size: 5.7pt !important;
+            line-height: 1.1 !important;
+        }
+
+        .recommendation-signers {
+            gap: 2mm !important;
+        }
+
+        .item-row,
+        .print-padding-row {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
+    }
+</style>
+
+<?php include '../includes/sidebar.php'; ?>
+
+<main class="main-content">
+    <div class="form-toolbar" aria-label="Borrower form actions">
+        <button type="button" class="add-item-button" onclick="addItemRow()">
+            <i class="fas fa-plus" aria-hidden="true"></i> Add Item
+        </button>
+        <button type="button" class="remove-item-button" onclick="removeItemRow()">
+            <i class="fas fa-minus" aria-hidden="true"></i> Remove Item
+        </button>
+        <button type="button" class="print-button" onclick="printBorrowerForm()">
+            <i class="fas fa-print" aria-hidden="true"></i> Print
+        </button>
+    </div>
+
+    <section class="borrower-sheet" aria-label="Borrower's form">
+        <header class="letterhead">
+            <div class="letterhead-brand">
+                <img class="letterhead-logo" src="<?= htmlspecialchars($school_logo, ENT_QUOTES, 'UTF-8') ?>" alt="Davao Central College seal">
+                <span class="accreditation">ACSCU-ACI ACCREDITED</span>
+            </div>
+            <div class="letterhead-title">
+                <h1><?= htmlspecialchars($school_name, ENT_QUOTES, 'UTF-8') ?></h1>
+                <h2>Property Custodian</h2>
+                <p><?= htmlspecialchars($school_address, ENT_QUOTES, 'UTF-8') ?></p>
+            </div>
+            <div class="document-control">
+                <div>PC-001</div>
+                <div>Revision: 4</div>
+                <div>Date Revised:</div>
+                <div>July 2025</div>
+            </div>
+        </header>
+
+        <div class="contact-bar">
+            <span>• Office Email: dccpropertycustodians@gmail.com</span>
+            <span>• Email Address: <?= htmlspecialchars($school_email, ENT_QUOTES, 'UTF-8') ?></span>
+            <span>• Website: <?= htmlspecialchars($school_website, ENT_QUOTES, 'UTF-8') ?></span>
+        </div>
+
+        <div class="borrower-content">
+            <h2 class="form-heading">BORROWER’S FORM</h2>
+            <p class="form-subtitle">(This form is used to borrow items/materials.)</p>
+
+            <form id="borrowerForm" autocomplete="off">
+                <div class="borrower-fields">
+                    <div class="field-row">
+                        <label for="borrowerName">Borrower’s Name:</label>
+                        <input id="borrowerName" name="borrower_name" type="text">
+                    </div>
+                    <div class="field-row">
+                        <label for="dateBorrowed">Date Borrowed:</label>
+                        <input id="dateBorrowed" name="date_borrowed" type="date">
+                    </div>
+                    <div class="field-row">
+                        <label for="departmentUnit">Department/Unit:</label>
+                        <input id="departmentUnit" name="department_unit" type="text">
+                    </div>
+                    <div class="field-row">
+                        <label for="expectedReturn">Expected Date of Return:</label>
+                        <input id="expectedReturn" name="expected_return" type="date">
+                    </div>
+                    <div class="field-row field-purpose">
+                        <label for="purpose">Purpose:</label>
+                        <input id="purpose" name="purpose" type="text">
+                    </div>
+                </div>
+
+                <table class="borrower-items">
+                    <colgroup>
+                        <col style="width: 31%">
+                        <col style="width: 11%">
+                        <col style="width: 42%">
+                        <col style="width: 16%">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th scope="col">Item/Material</th>
+                            <th scope="col">Quantity</th>
+                            <th scope="col">Specific Description</th>
+                            <th scope="col">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody id="borrowerItems">
+                        <?php for ($row = 0; $row < 7; $row++): ?>
+                            <tr class="item-row">
+                                <td><input type="text" name="items[<?= $row ?>][material]" aria-label="Item or material"></td>
+                                <td class="quantity-cell"><input type="number" min="0" name="items[<?= $row ?>][quantity]" aria-label="Quantity"></td>
+                                <td><input type="text" name="items[<?= $row ?>][description]" aria-label="Specific description"></td>
+                                <td><input type="text" name="items[<?= $row ?>][remarks]" aria-label="Remarks"></td>
+                            </tr>
+                        <?php endfor; ?>
+                    </tbody>
+                </table>
+
+                <p class="replacement-note">
+                    <strong>NOTE:</strong> Lost/Damage item/materials should be replaced immediately based on computation by<br>
+                    Purchasing Officer and Finance Officer.
+                </p>
+
+                <section class="signature-section" aria-label="Approval signatures">
+                    <div class="signature-block">
+                        <div class="signature-title">Prepared by:</div>
+                        <div class="signature-line"></div>
+                        <div class="signature-role">Borrower</div>
+                    </div>
+                    <div class="signature-block">
+                        <div class="signature-title">Noted by:</div>
+                        <div class="signature-line"></div>
+                        <div class="signature-role">Immediate Head</div>
+                    </div>
+                    <div class="signature-block recommendation-block">
+                        <div class="signature-title">Recommending Approval:</div>
+                        <div class="recommendation-signers">
+                            <div>
+                                <div class="signature-line"></div>
+                                <div class="signature-role">General Service Head</div>
+                            </div>
+                            <div>
+                                <div class="signature-line"></div>
+                                <div class="signature-role">Property Custodian</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="signature-block">
+                        <div class="signature-title">Approved by:</div>
+                        <div class="signature-line"></div>
+                        <div class="signature-role">VP for Finance and Administration</div>
+                    </div>
+                </section>
+            </form>
+        </div>
+    </section>
+</main>
+
+<div id="printCopies" class="print-copies" aria-hidden="true"></div>
+
+<script>
+    let nextItemIndex = 7;
+    let printPaddingRows = [];
+    const printCopies = document.getElementById('printCopies');
+
+    function addItemRow() {
+        const row = document.createElement('tr');
+        row.className = 'item-row';
+        row.innerHTML = `
+            <td><input type="text" name="items[${nextItemIndex}][material]" aria-label="Item or material"></td>
+            <td class="quantity-cell"><input type="number" min="0" name="items[${nextItemIndex}][quantity]" aria-label="Quantity"></td>
+            <td><input type="text" name="items[${nextItemIndex}][description]" aria-label="Specific description"></td>
+            <td><input type="text" name="items[${nextItemIndex}][remarks]" aria-label="Remarks"></td>
+        `;
+        document.getElementById('borrowerItems').appendChild(row);
+        nextItemIndex++;
+    }
+
+    function removeItemRow() {
+        const rows = document.querySelectorAll('#borrowerItems .item-row');
+        if (rows.length > 1) {
+            rows[rows.length - 1].remove();
+        }
+    }
+
+    function preparePrintCopies() {
+        if (printCopies.childElementCount > 0) {
+            return;
+        }
+
+        const tbody = document.getElementById('borrowerItems');
+        const rowCount = tbody.querySelectorAll('.item-row').length;
+        const rowsToAdd = Math.max(0, 7 - rowCount);
+
+        for (let i = 0; i < rowsToAdd; i++) {
+            const row = document.createElement('tr');
+            row.className = 'print-padding-row';
+            for (let column = 0; column < 4; column++) {
+                row.insertCell();
+            }
+            tbody.appendChild(row);
+            printPaddingRows.push(row);
+        }
+
+        const source = document.querySelector('.borrower-sheet');
+        const sourceInputs = source.querySelectorAll('input');
+
+        for (let copyIndex = 0; copyIndex < 2; copyIndex++) {
+            const copy = source.cloneNode(true);
+            copy.classList.add('print-copy');
+            copy.removeAttribute('aria-label');
+            copy.querySelectorAll('[id]').forEach(function(element) {
+                element.removeAttribute('id');
+            });
+
+            const copyInputs = copy.querySelectorAll('input');
+            sourceInputs.forEach(function(input, index) {
+                copyInputs[index].value = input.value;
+                copyInputs[index].checked = input.checked;
+            });
+
+            printCopies.appendChild(copy);
+        }
+    }
+
+    function cleanupPrintCopies() {
+        printPaddingRows.forEach(function(row) {
+            row.remove();
+        });
+        printPaddingRows = [];
+        printCopies.replaceChildren();
+    }
+
+    window.addEventListener('beforeprint', preparePrintCopies);
+    window.addEventListener('afterprint', cleanupPrintCopies);
+
+    function printBorrowerForm() {
+        preparePrintCopies();
+
+        window.print();
+    }
+</script>
+
+<?php include '../includes/footer.php'; ?>
