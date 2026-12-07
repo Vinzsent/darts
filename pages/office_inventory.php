@@ -4,6 +4,22 @@ include '../includes/auth.php';
 include '../includes/db.php';
 include '../includes/header.php';
 
+$header_result = $conn->query("SELECT * FROM printer_header_settings WHERE id = 2");
+$print_header = $header_result ? $header_result->fetch_assoc() : null;
+if (!$print_header) {
+    $header_result = $conn->query("SELECT * FROM printer_header_settings WHERE id = 1");
+    $print_header = $header_result ? $header_result->fetch_assoc() : null;
+}
+
+$school_name = $print_header['school_name'] ?? 'DAVAO CENTRAL COLLEGE';
+$school_address = $print_header['address'] ?? 'Juan dela Cruz St., Toril, Davao City, Philippines';
+$school_email = $print_header['email_address'] ?? 'davaocentralcollege2011@gmail.com';
+$school_website = $print_header['website'] ?? 'www.dcc.edu.ph';
+$school_logo = '../assets/images/DCC2.png';
+if (!empty($print_header['logo_path']) && file_exists(__DIR__ . '/../' . $print_header['logo_path'])) {
+    $school_logo = '../' . ltrim($print_header['logo_path'], '/\\');
+}
+
 $user_type = $_SESSION['user_type'] ?? '';
 $dashboard_link = ($user_type == 'Admin') ? '../dashboard.php' : '../dashboard.php';
 
@@ -176,6 +192,16 @@ if (isset($_SESSION['error'])) {
         justify-content: center;
         font-size: 2rem;
         color: var(--primary-green);
+    }
+
+    .college-logo img {
+        width: 64px;
+        height: 64px;
+        object-fit: contain;
+    }
+
+    .college-logo span {
+        display: none;
     }
 
     .header-info h1 {
@@ -471,16 +497,18 @@ if (isset($_SESSION['error'])) {
     @media print {
         @page {
             size: A4 landscape;
-            margin: 0.5cm;
+            margin: 8mm;
         }
 
         body {
-            font-family: Arial, sans-serif !important;
-            font-size: 11px !important;
-            color: black !important;
+            font-family: Arial, Helvetica, sans-serif !important;
+            font-size: 9pt !important;
+            color: #111 !important;
             margin: 0 !important;
             padding: 0 !important;
             background: white !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
 
         .sidebar,
@@ -496,32 +524,310 @@ if (isset($_SESSION['error'])) {
         }
 
         .office-inventory-container {
+            width: 100% !important;
+            max-width: none !important;
             box-shadow: none !important;
             margin: 0 !important;
             background: white !important;
+            overflow: visible !important;
+            border-radius: 0 !important;
         }
 
         .form-content {
-            padding: 10px !important;
+            padding: 3mm 0 0 !important;
+        }
+
+        .form-header {
+            display: grid !important;
+            grid-template-columns: 26mm 1fr 32mm !important;
+            align-items: center !important;
+            gap: 2mm !important;
+            padding: 0 0 2mm !important;
+            background: #fff !important;
+            color: #b8d9bb !important;
+        }
+
+        .header-left {
+            display: contents !important;
+        }
+
+        .college-logo {
+            grid-column: 1 !important;
+            grid-row: 1 !important;
+            width: 25mm !important;
+            height: 22mm !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+            padding: 0 !important;
+            background: transparent !important;
+            color: #073b1d !important;
+        }
+
+        .college-logo img {
+            display: block !important;
+            width: 19mm !important;
+            height: 17mm !important;
+            object-fit: contain !important;
+        }
+
+        .college-logo span {
+            color: #8dbb8f !important;
+            font-size: 4.5pt !important;
+            line-height: 1 !important;
+            text-align: center !important;
+            white-space: nowrap !important;
+        }
+
+        .header-info {
+            grid-column: 2 !important;
+            grid-row: 1 !important;
+            text-align: center !important;
+            color: #b8d9bb !important;
+        }
+
+        .header-info h1 {
+            margin: 0 !important;
+            color: #b8d9bb !important;
+            font-size: 25pt !important;
+            line-height: 1 !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.4pt !important;
+        }
+
+        .header-info h2 {
+            margin: 1mm 0 0 !important;
+            color: #b8d9bb !important;
+            font-size: 14pt !important;
+            line-height: 1.1 !important;
+            font-weight: 700 !important;
+        }
+
+        .header-info p {
+            margin: 1mm 0 0 !important;
+            color: #89bd8c !important;
+            font-size: 9pt !important;
+            line-height: 1.1 !important;
+            opacity: 1 !important;
+        }
+
+        .form-number {
+            grid-column: 3 !important;
+            grid-row: 1 !important;
+            justify-self: end !important;
+            width: 32mm !important;
+            padding: 1mm !important;
+            border: 1px solid #999 !important;
+            color: #666 !important;
+            text-align: center !important;
+        }
+
+        .form-number h3,
+        .form-number p {
+            margin: 0 !important;
+            color: #666 !important;
+            font-size: 8pt !important;
+            line-height: 1.2 !important;
+            font-weight: 400 !important;
+            opacity: 1 !important;
+        }
+
+        .contact-bar {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            min-height: 7mm !important;
+            padding: 1mm 8mm !important;
+            background: #80bf83 !important;
+            color: #fff !important;
+            font-size: 7pt !important;
+            line-height: 1.1 !important;
+        }
+
+        .form-title {
+            margin: 0 0 1mm !important;
+            color: #111 !important;
+            font-size: 10pt !important;
+            line-height: 1.1 !important;
+        }
+
+        .semester-info {
+            margin: 0 0 3mm !important;
+            color: #111 !important;
+            font-size: 9pt !important;
+            line-height: 1.25 !important;
+        }
+
+        .semester-info > div:first-child {
+            gap: 4mm !important;
+            margin-bottom: 0 !important;
+        }
+
+        .semester-info > div:nth-child(2) {
+            width: 100% !important;
+            margin: 0 !important;
+            justify-content: center !important;
+        }
+
+        .semester-info label {
+            gap: 1mm !important;
+            font-weight: 700 !important;
+        }
+
+        .semester-info input[type="checkbox"] {
+            width: 3mm !important;
+            height: 3mm !important;
+            margin: 0 !important;
+            transform: none !important;
+        }
+
+        .semester-info input[type="text"] {
+            width: 30mm !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            color: #111 !important;
+            font: inherit !important;
+        }
+
+        .form-fields {
+            display: block !important;
+            margin: 0 0 3mm !important;
+        }
+
+        .form-group {
+            display: flex !important;
+            gap: 0 !important;
+            margin: 0 !important;
+            line-height: 1.15 !important;
+        }
+
+        .form-group label {
+            min-width: 29mm !important;
+            color: #111 !important;
+            font-size: 8pt !important;
+            font-weight: 700 !important;
+        }
+
+        .form-group .form-control {
+            flex: 0 1 80mm !important;
+            width: 80mm !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            color: #111 !important;
+            box-shadow: none !important;
+            font: inherit !important;
         }
 
         .inventory-table {
-            font-size: 10px !important;
+            width: 100% !important;
+            margin: 0 !important;
+            border-collapse: collapse !important;
+            table-layout: fixed !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            overflow: visible !important;
+            font-size: 7pt !important;
         }
 
         .inventory-table th,
         .inventory-table td {
-            padding: 4px !important;
-            border: 1px solid black !important;
+            padding: 1.5mm 1mm !important;
+            border: 1px solid #333 !important;
+            background: #fff !important;
+            color: #111 !important;
+            text-align: center !important;
+            vertical-align: middle !important;
+            overflow-wrap: anywhere !important;
+        }
+
+        .inventory-table th {
+            height: 17mm !important;
+            font-size: 7pt !important;
+            line-height: 1.3 !important;
+            font-weight: 700 !important;
+            letter-spacing: 0 !important;
+            text-transform: none !important;
+        }
+
+        .inventory-table td {
+            height: 8mm !important;
+            padding: 0.5mm !important;
+        }
+
+        .inventory-table input,
+        .inventory-table select {
+            width: 100% !important;
+            min-width: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            outline: 0 !important;
+            appearance: none !important;
+            background: transparent !important;
+            color: #111 !important;
+            box-shadow: none !important;
+            font: 7pt Arial, Helvetica, sans-serif !important;
+            text-align: center !important;
+        }
+
+        .inventory-table input::placeholder {
+            color: transparent !important;
+        }
+
+        .inventory-table tr {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
         }
 
         .signatures-section {
-            margin-top: 20px !important;
+            display: grid !important;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+            gap: 5mm !important;
+            margin-top: 12mm !important;
+        }
+
+        .signature-box {
+            min-width: 0 !important;
+            padding: 0 !important;
+            color: #111 !important;
+            text-align: center !important;
+        }
+
+        .signature-title {
+            margin-bottom: 2mm !important;
+            color: #111 !important;
+            font-size: 8pt !important;
+            font-weight: 700 !important;
         }
 
         .signature-line {
-            height: 30px !important;
-            margin: 10px 0 !important;
+            height: 6mm !important;
+            margin: 0 0 1mm !important;
+            padding: 0 !important;
+            border-bottom: 1px solid #222 !important;
+        }
+
+        .signature-name {
+            margin: 0 0 1mm !important;
+            color: #111 !important;
+            font-size: 7.5pt !important;
+            line-height: 1.15 !important;
+            letter-spacing: 0 !important;
+        }
+
+        .signature-role {
+            color: #333 !important;
+            font-size: 7pt !important;
+            line-height: 1.15 !important;
+        }
+
+        .inventory-table tbody tr:hover {
+            background: #fff !important;
         }
     }
 
@@ -581,12 +887,13 @@ if (isset($_SESSION['error'])) {
         <div class="form-header">
             <div class="header-left">
                 <div class="college-logo">
-                    <i class="fas fa-university"></i>
+                    <img src="<?= htmlspecialchars($school_logo, ENT_QUOTES, 'UTF-8') ?>" alt="Davao Central College seal">
+                    <span>ACSCU-ACI ACCREDITED</span>
                 </div>
                 <div class="header-info">
-                    <h1>Davao Central College</h1>
+                    <h1><?= htmlspecialchars($school_name, ENT_QUOTES, 'UTF-8') ?></h1>
                     <h2>Property Custodian</h2>
-                    <p>Juan dela Cruz St., Toril, Davao City, Philippines</p>
+                    <p><?= htmlspecialchars($school_address, ENT_QUOTES, 'UTF-8') ?></p>
                 </div>
             </div>
             <div class="form-number">
@@ -598,9 +905,9 @@ if (isset($_SESSION['error'])) {
 
         <!-- Contact Information Bar -->
         <div class="contact-bar">
-            <span>• Office Email: dccproperty@dcdomain@gmail.com</span>
-            <span>• Email Address: davaocentralcollege2021@gmail.com</span>
-            <span>• Website: www.dcc.edu.ph</span>
+            <span>• Office email: dccpropertycustodians@gmail.com</span>
+            <span>• Email Address: <?= htmlspecialchars($school_email, ENT_QUOTES, 'UTF-8') ?></span>
+            <span>• Website: <?= htmlspecialchars($school_website, ENT_QUOTES, 'UTF-8') ?></span>
         </div>
 
         <div class="form-content">
@@ -828,6 +1135,26 @@ if (isset($_SESSION['error'])) {
 
     // Print form
     function printForm() {
+        const tbody = document.getElementById('inventoryTableBody');
+        const rowsToAdd = Math.max(0, 8 - tbody.rows.length);
+        const printRows = [];
+
+        for (let i = 0; i < rowsToAdd; i++) {
+            const row = document.createElement('tr');
+            row.className = 'print-empty-row';
+            for (let column = 0; column < 10; column++) {
+                row.insertCell();
+            }
+            tbody.appendChild(row);
+            printRows.push(row);
+        }
+
+        const cleanupPrintRows = function() {
+            printRows.forEach(function(row) {
+                row.remove();
+            });
+        };
+        window.addEventListener('afterprint', cleanupPrintRows, { once: true });
         window.print();
     }
 
