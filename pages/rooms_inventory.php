@@ -1131,8 +1131,6 @@ if (!empty($roomsByFloor)) {
 </style>
 
 <body>
-
-
     <!-- Sidebar -->
     <?php include '../includes/sidebar.php'; ?>
 
