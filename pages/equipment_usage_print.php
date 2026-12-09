@@ -404,9 +404,9 @@ include '../includes/header.php';
                 <tr>
                     <td><?= equipment_usage_print_h($item['quantity'] ?? '') ?></td>
                     <td><?= equipment_usage_print_h($item['equipment_unit'] ?? '') ?></td>
-                    <td><?= !empty($item['good_condition']) ? equipment_usage_print_h($item['good_condition']) : '' ?></td>
-                    <td><?= !empty($item['damaged']) ? equipment_usage_print_h($item['damaged']) : '' ?></td>
-                    <td><?= !empty($item['missing']) ? equipment_usage_print_h($item['missing']) : '' ?></td>
+                    <td><?= !empty($item['good_condition']) ? '&#10003;' : '' ?></td>
+                    <td><?= !empty($item['damaged']) ? '&#10003;' : '' ?></td>
+                    <td><?= !empty($item['missing']) ? '&#10003;' : '' ?></td>
                     <td><?= equipment_usage_print_h($item['remarks'] ?? '') ?></td>
                 </tr>
             <?php endfor; ?>
@@ -419,7 +419,7 @@ include '../includes/header.php';
         <div>
             <div class="usage-signature-label">Prepared by:</div>
             <div class="usage-signature-line"></div>
-            <div class="usage-signature-role">Borrower</div>
+            <div class="usage-signature-role"><?= equipment_usage_print_h($report['borrower_name']) ?></div>
         </div>
         <div>
             <div class="usage-signature-label">Noted by:</div>

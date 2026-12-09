@@ -171,7 +171,7 @@ include '../includes/sidebar.php';
         gap: 18px;
     }
     .usage-card {
-        overflow: hidden;
+        overflow: visible;
         border: 1px solid #e3e8e5;
         border-radius: 14px;
         background: #fff;
@@ -260,6 +260,15 @@ include '../includes/sidebar.php';
         padding: 6px 7px;
         font-size: 12px;
     }
+    .usage-item-row-grid .usage-field input[type="checkbox"] {
+        align-self: center;
+        width: 18px;
+        height: 18px;
+        min-height: 18px;
+        padding: 0;
+        accent-color: #176b3a;
+        cursor: pointer;
+    }
     .usage-item-bottom {
         display: grid;
         grid-template-columns: 1fr auto;
@@ -299,7 +308,7 @@ include '../includes/sidebar.php';
         border-radius: 8px;
     }
     .usage-table-wrap {
-        overflow-x: auto;
+        overflow: visible;
     }
     .usage-table {
         width: 100%;
@@ -329,17 +338,36 @@ include '../includes/sidebar.php';
     }
     .usage-record-actions {
         display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
+        justify-content: flex-start;
         white-space: nowrap;
     }
-    .usage-record-actions form {
-        display: inline;
+    .usage-record-actions .dropdown-menu {
+        min-width: 10rem;
+        padding: 5px;
+        border: 1px solid #e3e8e5;
+        border-radius: 9px;
+        box-shadow: 0 10px 24px rgba(37, 61, 48, .14);
     }
-    .usage-record-actions .btn {
-        --bs-btn-padding-y: .32rem;
-        --bs-btn-padding-x: .55rem;
-        --bs-btn-font-size: .75rem;
+    .usage-record-actions .dropdown-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        color: #33463a;
+        font-size: 13px;
+    }
+    .usage-record-actions .dropdown-item i {
+        width: 15px;
+        color: #718078;
+        text-align: center;
+    }
+    .usage-record-actions .dropdown-item-danger,
+    .usage-record-actions .dropdown-item-danger i {
+        color: #a52a2a;
+    }
+    .usage-record-actions .dropdown-item-danger:hover {
+        background: #fff1f1;
     }
     .usage-empty {
         padding: 36px 16px;
@@ -461,15 +489,15 @@ include '../includes/sidebar.php';
                                     </div>
                                     <div class="usage-field">
                                         <label>Good</label>
-                                        <input name="items[<?= (int)$index ?>][good_condition]" type="number" min="0" step="1" placeholder="0" value="<?= equipment_usage_h($item['good_condition'] ?? '') ?>">
+                                        <input name="items[<?= (int)$index ?>][good_condition]" type="checkbox" value="1" aria-label="In good condition" <?= !empty($item['good_condition']) ? 'checked' : '' ?>>
                                     </div>
                                     <div class="usage-field">
                                         <label>Damaged</label>
-                                        <input name="items[<?= (int)$index ?>][damaged]" type="number" min="0" step="1" placeholder="0" value="<?= equipment_usage_h($item['damaged'] ?? '') ?>">
+                                        <input name="items[<?= (int)$index ?>][damaged]" type="checkbox" value="1" aria-label="Damaged" <?= !empty($item['damaged']) ? 'checked' : '' ?>>
                                     </div>
                                     <div class="usage-field">
                                         <label>Missing</label>
-                                        <input name="items[<?= (int)$index ?>][missing]" type="number" min="0" step="1" placeholder="0" value="<?= equipment_usage_h($item['missing'] ?? '') ?>">
+                                        <input name="items[<?= (int)$index ?>][missing]" type="checkbox" value="1" aria-label="Missing" <?= !empty($item['missing']) ? 'checked' : '' ?>>
                                     </div>
                                 </div>
                                 <div class="usage-item-bottom">
@@ -534,20 +562,38 @@ include '../includes/sidebar.php';
                                     <td><?= equipment_usage_h($report['date_filed']) ?></td>
                                     <td><?= equipment_usage_h($report['purpose']) ?></td>
                                     <td>
-                                        <div class="usage-record-actions">
-                                            <a class="btn btn-outline-secondary" href="equipment_usage.php?edit=<?= (int)$report['usage_id'] ?>#usage-form" aria-label="Edit report">
-                                                <i class="fas fa-pen" aria-hidden="true"></i>
-                                            </a>
-                                            <a class="btn btn-outline-success" href="equipment_usage_print.php?id=<?= (int)$report['usage_id'] ?>" target="_blank" rel="noopener" aria-label="Print report">
-                                                <i class="fas fa-print" aria-hidden="true"></i>
-                                            </a>
-                                            <form method="post" action="../actions/equipment_usage.php" onsubmit="return confirm('Delete this equipment usage report?');">
-                                                <input type="hidden" name="operation" value="delete">
-                                                <input type="hidden" name="usage_id" value="<?= (int)$report['usage_id'] ?>">
-                                                <button class="btn btn-outline-danger" type="submit" aria-label="Delete report">
-                                                    <i class="fas fa-trash" aria-hidden="true"></i>
-                                                </button>
-                                            </form>
+                                        <div class="dropdown usage-record-actions">
+                                            <button
+                                                class="btn btn-sm btn-outline-secondary dropdown-toggle"
+                                                type="button"
+                                                data-bs-toggle="dropdown"
+                                                aria-expanded="false"
+                                                aria-label="Actions for report <?= (int)$report['usage_id'] ?>"
+                                            >
+                                                <i class="fas fa-ellipsis-vertical me-1" aria-hidden="true"></i>Actions
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                <li>
+                                                    <a class="dropdown-item" href="equipment_usage.php?edit=<?= (int)$report['usage_id'] ?>#usage-form">
+                                                        <i class="fas fa-pen" aria-hidden="true"></i> Edit
+                                                    </a>
+                                                </li>
+                                                <li>
+                                                    <a class="dropdown-item" href="equipment_usage_print.php?id=<?= (int)$report['usage_id'] ?>" target="_blank" rel="noopener">
+                                                        <i class="fas fa-print" aria-hidden="true"></i> Print
+                                                    </a>
+                                                </li>
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li>
+                                                    <form method="post" action="../actions/equipment_usage.php" onsubmit="return confirm('Delete this equipment usage report?');">
+                                                        <input type="hidden" name="operation" value="delete">
+                                                        <input type="hidden" name="usage_id" value="<?= (int)$report['usage_id'] ?>">
+                                                        <button class="dropdown-item dropdown-item-danger" type="submit">
+                                                            <i class="fas fa-trash" aria-hidden="true"></i> Delete
+                                                        </button>
+                                                    </form>
+                                                </li>
+                                            </ul>
                                         </div>
                                     </td>
                                 </tr>
@@ -565,9 +611,9 @@ include '../includes/sidebar.php';
         <div class="usage-item-row-grid">
             <div class="usage-field"><label>Quantity</label><input data-field="quantity" type="number" min="1" step="1"></div>
             <div class="usage-field"><label>Equipment/unit</label><input data-field="equipment_unit" type="text" maxlength="255"></div>
-            <div class="usage-field"><label>Good</label><input data-field="good_condition" type="number" min="0" step="1" placeholder="0"></div>
-            <div class="usage-field"><label>Damaged</label><input data-field="damaged" type="number" min="0" step="1" placeholder="0"></div>
-            <div class="usage-field"><label>Missing</label><input data-field="missing" type="number" min="0" step="1" placeholder="0"></div>
+            <div class="usage-field"><label>Good</label><input data-field="good_condition" type="checkbox" value="1" aria-label="In good condition"></div>
+            <div class="usage-field"><label>Damaged</label><input data-field="damaged" type="checkbox" value="1" aria-label="Damaged"></div>
+            <div class="usage-field"><label>Missing</label><input data-field="missing" type="checkbox" value="1" aria-label="Missing"></div>
         </div>
         <div class="usage-item-bottom">
             <input data-field="remarks" type="text" maxlength="255" aria-label="Item remarks" placeholder="Item remarks">

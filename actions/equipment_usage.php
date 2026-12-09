@@ -98,12 +98,12 @@ if (!is_array($posted_items) || count($posted_items) > 100) {
             $value = $posted_item[$field] ?? '';
             $value = is_string($value) || is_int($value) ? trim((string)$value) : '';
             if ($value !== '' && filter_var($value, FILTER_VALIDATE_INT) === false) {
-                $validation_error = 'Enter whole numbers for quantities and equipment condition counts.';
+                $validation_error = 'Enter a whole number for the equipment quantity.';
                 break 2;
             }
             $numbers[$field] = $value === '' ? 0 : (int)$value;
             if ($numbers[$field] < 0) {
-                $validation_error = 'Equipment condition counts cannot be negative.';
+                $validation_error = 'Equipment quantity and condition values cannot be negative.';
                 break 2;
             }
         }
@@ -121,15 +121,17 @@ if (!is_array($posted_items) || count($posted_items) > 100) {
             $validation_error = 'Each equipment row needs a name and a quantity greater than zero.';
             break;
         }
-        if ($numbers['good_condition'] + $numbers['damaged'] + $numbers['missing'] > $numbers['quantity']) {
-            $validation_error = 'The good, damaged, and missing counts cannot exceed the equipment quantity.';
+        if (
+            $numbers['good_condition'] > 1
+            || $numbers['damaged'] > 1
+            || $numbers['missing'] > 1
+        ) {
+            $validation_error = 'Select equipment conditions using the checkboxes.';
             break;
         }
-        foreach (['quantity', 'good_condition', 'damaged', 'missing'] as $field) {
-            if ($numbers[$field] > 4294967295) {
-                $validation_error = 'Equipment quantities cannot exceed the supported maximum.';
-                break 2;
-            }
+        if ($numbers['quantity'] > 4294967295) {
+            $validation_error = 'Equipment quantity cannot exceed the supported maximum.';
+            break;
         }
         if ($character_length($item['equipment_unit']) > 255 || $character_length($item['remarks']) > 255) {
             $validation_error = 'Equipment names and item remarks must not exceed 255 characters.';
