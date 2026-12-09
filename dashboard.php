@@ -85,6 +85,98 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
     padding: 0 1rem;
   }
 
+  .admin-dashboard-search {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 1300px;
+    margin: 0 auto 1.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(10px);
+  }
+
+  .admin-dashboard-search-field {
+    flex: 1;
+    max-width: 620px;
+  }
+
+  .admin-dashboard-search-field label {
+    display: block;
+    margin-bottom: 0.45rem;
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+
+  .admin-dashboard-search-field input {
+    width: 100%;
+    min-height: 46px;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid rgba(7, 59, 29, 0.15);
+    border-radius: 10px;
+    background: #fff;
+    color: #25352b;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+  }
+
+  .admin-dashboard-search-field input:focus {
+    border-color: #eaca26;
+    outline: 3px solid rgba(234, 202, 38, 0.25);
+  }
+
+  .admin-dashboard-search-count {
+    min-width: 110px;
+    padding-bottom: 0.75rem;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.85rem;
+    text-align: right;
+  }
+
+  .admin-dashboard-category {
+    max-width: 1300px;
+    margin: 0 auto 1.75rem;
+  }
+
+  .admin-dashboard-category[hidden] {
+    display: none !important;
+  }
+
+  .admin-dashboard-category-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin: 0 1rem 0.85rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+    color: #fff;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .admin-dashboard-category-heading i {
+    color: #eaca26;
+    font-size: 1rem;
+  }
+
+  .admin-dashboard-category-count {
+    margin-left: auto;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.78rem;
+    font-weight: 500;
+  }
+
+  .admin-dashboard-empty {
+    padding: 1.5rem;
+    color: #fff;
+    text-align: center;
+  }
+
   .menu-card {
     background: rgba(255, 255, 255, 0.95);
     border-radius: var(--border-radius);
@@ -456,6 +548,18 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
     .menu-card .card-title {
       font-size: 1.2rem;
     }
+
+    .admin-dashboard-search {
+      align-items: stretch;
+      flex-direction: column;
+      margin: 0 0.5rem 1.25rem;
+      padding: 1rem;
+    }
+
+    .admin-dashboard-search-count {
+      padding: 0;
+      text-align: left;
+    }
   }
 
   /* â”€â”€ Card entrance: faster and subtler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -548,6 +652,16 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
 
   [data-bs-theme="dark"] .menu-card .card-description {
     color: var(--bs-secondary-color);
+  }
+
+  [data-bs-theme="dark"] .admin-dashboard-search {
+    background: rgba(44, 48, 52, 0.9);
+    border-color: #495057;
+  }
+
+  [data-bs-theme="dark"] .admin-dashboard-search-field label,
+  [data-bs-theme="dark"] .admin-dashboard-search-count {
+    color: #dee2e6;
   }
 
   [data-bs-theme="dark"] .modal-content-custom {
@@ -677,7 +791,18 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
     <p>Manage your assets efficiently with our comprehensive tools</p>
   </div>
 
-  <div class="menu-grid">
+  <?php if (in_array($user_type, ['admin', 'administrator'], true)): ?>
+    <div class="admin-dashboard-search" role="search">
+      <div class="admin-dashboard-search-field">
+        <label for="adminCardSearch">Search dashboard cards</label>
+        <input id="adminCardSearch" type="search" placeholder="Search by card name or description..." autocomplete="off">
+      </div>
+      <div class="admin-dashboard-search-count" id="adminCardSearchCount" aria-live="polite"></div>
+    </div>
+    <div id="adminDashboardGroups"></div>
+  <?php endif; ?>
+
+  <div class="menu-grid<?= in_array($user_type, ['admin', 'administrator'], true) ? ' admin-dashboard-source' : '' ?>">
     <?php if ($user_type === 'admin' || $user_type === 'purchasing officer' || $user_type === 'supply incharge' || $user_type === 'property custodian'): ?>
       <div class="menu-card card-info">
         <div class="card-icon">
@@ -686,6 +811,16 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
         <h3 class="card-title">QR Scanner</h3>
         <p class="card-description">Scan and track QR-coded assets in real-time.</p>
         <a href="pages/scanner.php" class="card-button">Access</a>
+      </div>
+    <?php endif; ?>
+    <?php if (in_array($user_type, ['admin', 'administrator', 'propertycustodian'], true)): ?>
+      <div class="menu-card card-success">
+        <div class="card-icon">
+          <i class="fas fa-clipboard-check"></i>
+        </div>
+        <h3 class="card-title">Equipment Usage</h3>
+        <p class="card-description">Record post-use equipment condition and print completed usage reports.</p>
+        <a href="pages/equipment_usage.php" class="card-button">Access</a>
       </div>
     <?php endif; ?>
     <?php if ($user_type === 'faculty' || $user_type === 'staff'): ?>
@@ -1662,11 +1797,123 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
     }
   });
 
+  const adminDashboardGroupRoot = document.getElementById('adminDashboardGroups');
+  if (adminDashboardGroupRoot) {
+    const sourceGrid = document.querySelector('.admin-dashboard-source');
+    const categoryDefinitions = [
+      { id: 'property', label: 'Property', icon: 'fas fa-building' },
+      { id: 'supply', label: 'Supply', icon: 'fas fa-boxes' },
+      { id: 'procurement', label: 'Procurement', icon: 'fas fa-shopping-cart' },
+      { id: 'others', label: 'Others', icon: 'fas fa-layer-group' }
+    ];
+    const categoryByTitle = {
+      'QR Scanner': 'property',
+      'Property Requisition': 'property',
+      'Property Inventory Management': 'property',
+      'Asset Registration': 'property',
+      'Maintenance': 'property',
+      'Audit': 'property',
+      'Disposal': 'property',
+      'Property Reports': 'property',
+      'Employee Inventory': 'property',
+      'Aircon List': 'property',
+      'Supply Requisition': 'supply',
+      'Supply Offices': 'supply',
+      'Supply Inventory Management': 'supply',
+      'Supply Reports': 'supply',
+      'Procurement': 'procurement',
+      'Received Items': 'procurement',
+      'Canvass Form': 'procurement',
+      'Canvass Form List': 'procurement',
+      'Purchase Order': 'procurement',
+      'Purchase Order List': 'procurement'
+    };
+    const categoryElements = {};
+
+    categoryDefinitions.forEach(function (category) {
+      const section = document.createElement('section');
+      section.className = 'admin-dashboard-category';
+      section.setAttribute('aria-labelledby', 'adminCategory-' + category.id);
+
+      const heading = document.createElement('h2');
+      heading.className = 'admin-dashboard-category-heading';
+      heading.id = 'adminCategory-' + category.id;
+
+      const icon = document.createElement('i');
+      icon.className = category.icon;
+      icon.setAttribute('aria-hidden', 'true');
+      heading.appendChild(icon);
+      heading.appendChild(document.createTextNode(category.label));
+
+      const count = document.createElement('span');
+      count.className = 'admin-dashboard-category-count';
+      heading.appendChild(count);
+
+      const grid = document.createElement('div');
+      grid.className = 'menu-grid';
+
+      section.appendChild(heading);
+      section.appendChild(grid);
+      adminDashboardGroupRoot.appendChild(section);
+      categoryElements[category.id] = { section: section, grid: grid, count: count };
+    });
+
+    const cards = sourceGrid ? Array.from(sourceGrid.children).filter(function (child) {
+      return child.classList.contains('menu-card');
+    }) : [];
+
+    cards.forEach(function (card) {
+      const titleElement = card.querySelector('.card-title');
+      const title = titleElement ? titleElement.textContent.trim() : '';
+      const categoryId = card.classList.contains('card-profile')
+        ? 'others'
+        : (categoryByTitle[title] || 'others');
+      categoryElements[categoryId].grid.appendChild(card);
+    });
+
+    const searchInput = document.getElementById('adminCardSearch');
+    const searchCount = document.getElementById('adminCardSearchCount');
+    const emptyMessage = document.createElement('p');
+    emptyMessage.className = 'admin-dashboard-empty';
+    emptyMessage.hidden = true;
+    adminDashboardGroupRoot.appendChild(emptyMessage);
+
+    function filterAdminCards() {
+      const query = searchInput.value.trim().toLocaleLowerCase();
+      let visibleCount = 0;
+
+      cards.forEach(function (card) {
+        const title = card.querySelector('.card-title');
+        const description = card.querySelector('.card-description');
+        const searchableText = ((title ? title.textContent : '') + ' ' + (description ? description.textContent : '')).toLocaleLowerCase();
+        const matches = query === '' || searchableText.includes(query);
+        card.hidden = !matches;
+        if (matches) visibleCount++;
+      });
+
+      categoryDefinitions.forEach(function (category) {
+        const elements = categoryElements[category.id];
+        const categoryCount = Array.from(elements.grid.children).filter(function (card) {
+          return !card.hidden;
+        }).length;
+        elements.section.hidden = categoryCount === 0;
+        elements.count.textContent = categoryCount + (categoryCount === 1 ? ' card' : ' cards');
+      });
+
+      searchCount.textContent = visibleCount + (visibleCount === 1 ? ' card' : ' cards') + ' found';
+      emptyMessage.hidden = visibleCount !== 0;
+      emptyMessage.textContent = query === ''
+        ? 'No dashboard cards are available.'
+        : 'No dashboard cards match "' + searchInput.value.trim() + '".';
+    }
+
+    if (sourceGrid) sourceGrid.remove();
+    searchInput.addEventListener('input', filterAdminCards);
+    filterAdminCards();
+  }
+
   // Number the cards so the CSS stagger (animation-delay: calc(var(--i) * ...))
-  // works for however many cards this role renders. The previous nth-child rules
-  // only covered 10, so cards beyond that animated out of order.
-  // --i is also capped in effect by the small per-card step, so long lists still
-  // finish quickly rather than trickling in for several seconds.
+  // works for however many cards this role renders.
   document.querySelectorAll('.menu-grid > .menu-card').forEach((card, i) => {
     card.style.setProperty('--i', i);
   });
