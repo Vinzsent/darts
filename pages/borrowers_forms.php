@@ -3,6 +3,55 @@ $pageTitle = 'Borrower Form';
 include '../includes/auth.php';
 include '../includes/db.php';
 
+$save_error = $_SESSION['borrower_form_error'] ?? '';
+if (!is_string($save_error)) {
+    $save_error = '';
+}
+
+$default_form_values = [
+    'borrower_name' => '',
+    'date_borrowed' => '',
+    'department_unit' => '',
+    'expected_return' => '',
+    'purpose' => '',
+];
+$form_values = $_SESSION['borrower_form_values'] ?? [];
+if (!is_array($form_values)) {
+    $form_values = [];
+}
+foreach ($default_form_values as $field => $default_value) {
+    if (!isset($form_values[$field]) || !is_string($form_values[$field])) {
+        $form_values[$field] = $default_value;
+    }
+}
+
+$empty_item = [
+    'material' => '',
+    'quantity' => '',
+    'description' => '',
+    'remarks' => '',
+];
+$saved_form_items = $_SESSION['borrower_form_items'] ?? [];
+$form_items = [];
+if (is_array($saved_form_items)) {
+    foreach ($saved_form_items as $saved_item) {
+        if (!is_array($saved_item)) {
+            continue;
+        }
+        $item = [];
+        foreach ($empty_item as $field => $default_value) {
+            $item[$field] = isset($saved_item[$field]) && is_string($saved_item[$field])
+                ? $saved_item[$field]
+                : $default_value;
+        }
+        $form_items[] = $item;
+    }
+}
+if (count($form_items) < 10) {
+    $form_items = array_pad($form_items, 10, $empty_item);
+}
+unset($_SESSION['borrower_form_error'], $_SESSION['borrower_form_values'], $_SESSION['borrower_form_items']);
+
 $header_result = $conn->query("SELECT * FROM printer_header_settings WHERE id = 2");
 $print_header = $header_result ? $header_result->fetch_assoc() : null;
 if (!$print_header) {
@@ -28,10 +77,13 @@ include '../includes/header.php';
         --dcc-green-text: #b7daba;
         --dcc-dark-green: #073b1d;
         --paper-border: #b7b7b7;
+        --surface-border: #e3e8e5;
     }
 
     body {
-        background: #f3f5f4;
+        background:
+            radial-gradient(circle at top right, rgba(128, 191, 131, 0.09), transparent 28rem),
+            #f4f6f5;
         color: #111;
         font-family: Arial, Helvetica, sans-serif;
     }
@@ -39,51 +91,165 @@ include '../includes/header.php';
     .main-content {
         min-height: 100vh;
         margin-left: 280px;
-        padding: 24px;
+        padding: 28px 32px 48px;
+    }
+
+    .borrower-page-header {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        width: 100%;
+        margin: 0 auto 18px;
+    }
+
+    .page-heading {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .page-heading-icon {
+        display: grid;
+        width: 44px;
+        height: 44px;
+        place-items: center;
+        border-radius: 12px;
+        background: var(--dcc-dark-green);
+        color: #fff;
+        box-shadow: 0 8px 20px rgba(7, 59, 29, 0.16);
+    }
+
+    .page-heading h1 {
+        margin: 0;
+        color: #173425;
+        font-size: 24px;
+        font-weight: 750;
+        letter-spacing: -0.02em;
+    }
+
+    .page-heading p {
+        margin: 3px 0 0;
+        color: #718078;
+        font-size: 13px;
+    }
+
+    .document-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 10px;
+        border: 1px solid #dfe6e1;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.86);
+        color: #587064;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .document-status::before {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #55a56a;
+        content: "";
+    }
+
+    .borrower-workspace {
+        width: 100%;
+        min-height: calc(100vh - 160px);
+        margin: 0 auto;
+        padding: 18px 24px 24px;
+        border: 1px solid var(--surface-border);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.92);
+        box-shadow: 0 16px 40px rgba(37, 61, 48, 0.07);
+        box-sizing: border-box;
     }
 
     .form-toolbar {
         display: flex;
-        justify-content: flex-end;
+        align-items: center;
+        justify-content: space-between;
         gap: 10px;
-        max-width: 1100px;
-        margin: 0 auto 12px;
+        margin: 0 0 14px;
+    }
+
+    .toolbar-label {
+        color: #718078;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    .toolbar-actions {
+        display: flex;
+        gap: 8px;
     }
 
     .form-toolbar button {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        border: 0;
-        border-radius: 6px;
-        padding: 10px 16px;
-        color: #fff;
-        font-weight: 600;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        padding: 9px 14px;
+        background: #fff;
+        color: #31483b;
+        font-size: 13px;
+        font-weight: 700;
         cursor: pointer;
+        box-shadow: 0 2px 8px rgba(31, 55, 43, 0.07);
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .form-toolbar button:hover {
+        transform: translateY(-1px);
+        border-color: #d5dfd8;
+        box-shadow: 0 6px 14px rgba(31, 55, 43, 0.11);
     }
 
     .add-item-button {
-        background: #176b3a;
+        border-color: #d4e5d7 !important;
+        background: #eef7f0 !important;
+        color: #176b3a !important;
     }
 
     .remove-item-button {
-        background: #6c757d;
+        border-color: #e1e5e2 !important;
     }
 
     .print-button {
-        background: #2563a6;
+        border-color: #073b1d !important;
+        background: #073b1d !important;
+        color: #fff !important;
+    }
+
+    .save-button {
+        border-color: #176b3a !important;
+        background: #176b3a !important;
+        color: #fff !important;
     }
 
     .borrower-sheet {
         width: 100%;
-        max-width: 1100px;
-        margin: 0 auto 24px;
-        border: 1px solid var(--paper-border);
+        max-width: none;
+        margin: 0 auto;
+        border: 0;
+        border-radius: 0;
         background: #fff;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+        box-shadow: none;
+        overflow: hidden;
     }
 
     .print-copies {
+        display: none;
+    }
+
+    .borrower-sheet .letterhead,
+    .borrower-sheet .contact-bar,
+    .borrower-sheet .form-heading,
+    .borrower-sheet .form-subtitle {
         display: none;
     }
 
@@ -169,7 +335,7 @@ include '../includes/header.php';
     }
 
     .borrower-content {
-        padding: 10px 42px 28px;
+        padding: 0;
     }
 
     .form-heading {
@@ -189,41 +355,47 @@ include '../includes/header.php';
     .borrower-fields {
         display: grid;
         grid-template-columns: 1.25fr 0.9fr;
-        column-gap: 48px;
-        row-gap: 2px;
-        margin: 0 0 18px;
+        column-gap: 16px;
+        row-gap: 12px;
+        margin: 0 0 22px;
     }
 
     .field-row {
         display: flex;
-        align-items: baseline;
+        flex-direction: column;
+        align-items: stretch;
         min-width: 0;
-        gap: 5px;
-        font-size: 13px;
+        gap: 6px;
+        font-size: 12px;
         line-height: 1.35;
     }
 
     .field-row label {
         flex: 0 0 auto;
-        font-weight: 600;
+        color: #607067;
+        font-size: 12px;
+        font-weight: 750;
         white-space: nowrap;
     }
 
     .field-row input {
         width: 100%;
         min-width: 0;
-        border: 0;
-        border-bottom: 1px solid #222;
-        border-radius: 0;
+        height: 42px;
+        padding: 9px 11px;
+        border: 1px solid #dfe6e1;
+        border-radius: 8px;
         outline: 0;
-        background: transparent;
-        color: #111;
-        font: inherit;
+        background: #fafcfb;
+        color: #173425;
+        font: 13px Arial, Helvetica, sans-serif;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
 
     .field-row input:focus {
-        border-bottom-width: 2px;
-        border-bottom-color: #176b3a;
+        border-color: #80bf83;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(128, 191, 131, 0.14);
     }
 
     .field-purpose {
@@ -235,40 +407,62 @@ include '../includes/header.php';
         border-collapse: collapse;
         table-layout: fixed;
         font-size: 13px;
+        overflow: hidden;
+        border: 1px solid #dfe6e1;
+        border-radius: 10px;
+        background: #fff;
     }
 
     .borrower-items th,
     .borrower-items td {
-        border: 1px solid #111;
+        border-right: 1px solid #e7ece9;
+        border-bottom: 1px solid #e7ece9;
     }
 
     .borrower-items th {
-        height: 26px;
-        padding: 3px 6px;
-        font-size: 14px;
-        font-weight: 700;
+        height: 44px;
+        padding: 8px 10px;
+        border-right: 1px solid rgba(255, 255, 255, 0.16);
+        border-bottom: 1px solid #073b1d;
+        background: linear-gradient(135deg, #073b1d 0%, #0a4f27 100%);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 750;
         text-align: center;
     }
 
     .borrower-items td {
-        height: 26px;
-        padding: 1px 5px;
+        height: 46px;
+        padding: 4px 6px;
+        background: #fff;
+    }
+
+    .borrower-items tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .borrower-items th:last-child,
+    .borrower-items td:last-child {
+        border-right: 0;
     }
 
     .borrower-items input {
         display: block;
         width: 100%;
-        height: 24px;
-        padding: 2px 4px;
-        border: 0;
+        height: 36px;
+        padding: 7px 8px;
+        border: 1px solid transparent;
+        border-radius: 6px;
         outline: 0;
         background: transparent;
-        color: #111;
-        font: inherit;
+        color: #173425;
+        font: 13px Arial, Helvetica, sans-serif;
     }
 
     .borrower-items input:focus {
-        background: #f1f8f2;
+        border-color: #80bf83;
+        background: #f7fbf8;
+        box-shadow: 0 0 0 3px rgba(128, 191, 131, 0.1);
     }
 
     .quantity-cell input {
@@ -276,10 +470,11 @@ include '../includes/header.php';
     }
 
     .replacement-note {
-        margin: 17px 0 14px;
+        margin: 18px 0;
         text-align: center;
-        font-size: 14px;
-        line-height: 1.25;
+        color: #5d6d64;
+        font-size: 12px;
+        line-height: 1.45;
     }
 
     .replacement-note strong {
@@ -289,8 +484,10 @@ include '../includes/header.php';
     .signature-section {
         display: grid;
         grid-template-columns: 1fr 1fr 2.2fr 1.45fr;
-        gap: 14px;
+        gap: 12px;
         align-items: start;
+        padding-top: 16px;
+        border-top: 1px solid #edf0ee;
     }
 
     .signature-block {
@@ -318,16 +515,43 @@ include '../includes/header.php';
         line-height: 1.2;
     }
 
+    .signature-person {
+        display: block;
+        text-align: center;
+        font-size: 11px;
+        line-height: 1.1;
+    }
+
+    .signature-person:empty {
+        display: none;
+    }
+
     .recommendation-signers {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 12px;
     }
 
+    .recommendation-signer {
+        min-width: 0;
+    }
+
+    .recommendation-signer .signature-title {
+        min-height: 32px;
+        margin-bottom: 6px;
+        font-size: 10px;
+        text-align: center;
+    }
+
     @media (max-width: 1100px) {
         .main-content {
             margin-left: 0;
             padding: 16px;
+        }
+
+        .borrower-page-header,
+        .borrower-workspace {
+            max-width: 100%;
         }
 
         .letterhead {
@@ -358,8 +582,50 @@ include '../includes/header.php';
             padding: 12px 8px;
         }
 
+        .borrower-page-header {
+            align-items: center;
+        }
+
+        .page-heading-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+        }
+
+        .page-heading h1 {
+            font-size: 20px;
+        }
+
+        .page-heading p {
+            max-width: 210px;
+        }
+
+        .document-status {
+            display: none;
+        }
+
+        .borrower-workspace {
+            padding: 10px 8px 12px;
+            border-radius: 12px;
+        }
+
         .form-toolbar {
             flex-wrap: wrap;
+        }
+
+        .toolbar-label {
+            width: 100%;
+        }
+
+        .toolbar-actions {
+            width: 100%;
+        }
+
+        .toolbar-actions button {
+            flex: 1;
+            justify-content: center;
+            padding: 9px 8px;
+            font-size: 12px;
         }
 
         .letterhead {
@@ -475,9 +741,24 @@ include '../includes/header.php';
             overflow: hidden !important;
             box-sizing: border-box !important;
             border: 0 !important;
+            border-radius: 0 !important;
+            background: #fff !important;
             box-shadow: none !important;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
+        }
+
+        .borrower-sheet.print-copy .letterhead {
+            display: grid !important;
+        }
+
+        .borrower-sheet.print-copy .contact-bar {
+            display: flex !important;
+        }
+
+        .borrower-sheet.print-copy .form-heading,
+        .borrower-sheet.print-copy .form-subtitle {
+            display: block !important;
         }
 
         .borrower-sheet.print-copy:first-child {
@@ -492,7 +773,7 @@ include '../includes/header.php';
         .letterhead {
             grid-template-columns: 23mm minmax(0, 1fr) 24mm !important;
             gap: 1mm !important;
-            padding: 1mm 0 !important;
+            padding: 0.7mm 0 !important;
         }
 
         .letterhead-logo {
@@ -506,17 +787,17 @@ include '../includes/header.php';
         }
 
         .letterhead-title h1 {
-            font-size: 15pt !important;
+            font-size: 16pt !important;
             line-height: 1 !important;
         }
 
         .letterhead-title h2 {
             margin: 0.7mm 0 0.3mm !important;
-            font-size: 8pt !important;
+            font-size: 9pt !important;
         }
 
         .letterhead-title p {
-            font-size: 6pt !important;
+            font-size: 7pt !important;
         }
 
         .document-control {
@@ -527,11 +808,11 @@ include '../includes/header.php';
         }
 
         .contact-bar {
-            min-height: 5mm !important;
+            min-height: 4.5mm !important;
             margin: 0 !important;
             padding: 1mm 1.5mm !important;
             gap: 1mm !important;
-            font-size: 5pt !important;
+            font-size: 6pt !important;
         }
 
         .borrower-content {
@@ -539,36 +820,53 @@ include '../includes/header.php';
         }
 
         .form-heading {
-            margin: 2.5mm 0 0.5mm !important;
-            font-size: 10pt !important;
+            margin: 1.5mm 0 0.5mm !important;
+            font-size: 11pt !important;
             line-height: 1.1 !important;
         }
 
         .form-subtitle {
             margin: 0 0 0.8mm !important;
-            font-size: 6.5pt !important;
+            font-size: 7.5pt !important;
         }
 
         .borrower-fields {
             grid-template-columns: 1.25fr 0.9fr !important;
             column-gap: 7mm !important;
             row-gap: 0 !important;
-            margin: 0 0 2.5mm !important;
+            margin: 0 0 1.5mm !important;
         }
 
         .field-row {
+            flex-direction: row !important;
+            align-items: baseline !important;
             gap: 0.7mm !important;
-            font-size: 6.5pt !important;
+            font-size: 8pt !important;
             line-height: 1.3 !important;
         }
 
+        .field-row label {
+            color: #111 !important;
+            font-size: 8pt !important;
+            font-weight: 600 !important;
+        }
+
         .field-row input {
-            min-height: 3.5mm !important;
+            height: 4.5mm !important;
+            min-height: 4.5mm !important;
             padding: 0 0.5mm !important;
-            border-bottom: 0.2mm solid #111 !important;
+            border: 0 !important;
+            border-top: 0 !important;
+            border-right: 0 !important;
+            border-left: 0 !important;
+            border-bottom: 0.25mm solid #111 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
             background: transparent !important;
             color: #111 !important;
-            font-size: 6.5pt !important;
+            font-size: 8pt !important;
+            appearance: none !important;
+            -webkit-appearance: none !important;
         }
 
         .field-row input::placeholder,
@@ -576,37 +874,50 @@ include '../includes/header.php';
             color: transparent !important;
         }
 
+        .borrower-sheet.print-copy .field-row input[type="date"]::-webkit-calendar-picker-indicator {
+            display: none !important;
+            -webkit-appearance: none !important;
+        }
+
         .borrower-items {
-            font-size: 6.5pt !important;
+            border: 0 !important;
+            border-collapse: collapse !important;
+            border-radius: 0 !important;
+            font-size: 8pt !important;
         }
 
         .borrower-items th,
         .borrower-items td {
             border: 0.2mm solid #111 !important;
+            border-right: 0.2mm solid #111 !important;
+            border-bottom: 0.2mm solid #111 !important;
             background: #fff !important;
             color: #111 !important;
         }
 
         .borrower-items th {
-            height: 5mm !important;
+            height: 5.5mm !important;
             padding: 0.3mm 0.5mm !important;
-            font-size: 6.5pt !important;
+            font-size: 8pt !important;
         }
 
         .borrower-items td {
-            height: 5.3mm !important;
+            height: 5.5mm !important;
             padding: 0 !important;
         }
 
         .borrower-items input {
-            height: 5mm !important;
+            height: 5.2mm !important;
             padding: 0 0.5mm !important;
-            font-size: 6.5pt !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            font-size: 8pt !important;
         }
 
         .replacement-note {
-            margin: 3mm 0 2.5mm !important;
-            font-size: 7pt !important;
+            margin: 2mm 0 1.5mm !important;
+            font-size: 8pt !important;
             line-height: 1.2 !important;
         }
 
@@ -614,12 +925,21 @@ include '../includes/header.php';
             grid-template-columns: 1fr 1fr 2.2fr 1.45fr !important;
             gap: 2.5mm !important;
             margin-top: 0 !important;
+            padding-top: 0 !important;
+            border-top: 0 !important;
+            overflow: visible !important;
         }
 
         .signature-title {
-            min-height: 5mm !important;
+            min-height: 4mm !important;
             margin: 0 0 1mm !important;
+            font-size: 7.5pt !important;
+        }
+
+        .signature-person {
+            margin: 0 0 0.3mm !important;
             font-size: 6.5pt !important;
+            line-height: 1.1 !important;
         }
 
         .signature-line {
@@ -629,12 +949,23 @@ include '../includes/header.php';
         }
 
         .signature-role {
-            font-size: 5.7pt !important;
-            line-height: 1.1 !important;
+            display: block !important;
+            color: #111 !important;
+            font-size: 6.5pt !important;
+            line-height: 1.2 !important;
+            white-space: normal !important;
         }
 
         .recommendation-signers {
             gap: 2mm !important;
+        }
+
+        .recommendation-signer .signature-title {
+            min-height: 5mm !important;
+            margin: 0 0 0.5mm !important;
+            font-size: 6pt !important;
+            line-height: 1.05 !important;
+            text-align: center !important;
         }
 
         .item-row,
@@ -648,19 +979,40 @@ include '../includes/header.php';
 <?php include '../includes/sidebar.php'; ?>
 
 <main class="main-content">
-    <div class="form-toolbar" aria-label="Borrower form actions">
-        <button type="button" class="add-item-button" onclick="addItemRow()">
-            <i class="fas fa-plus" aria-hidden="true"></i> Add Item
-        </button>
-        <button type="button" class="remove-item-button" onclick="removeItemRow()">
-            <i class="fas fa-minus" aria-hidden="true"></i> Remove Item
-        </button>
-        <button type="button" class="print-button" onclick="printBorrowerForm()">
-            <i class="fas fa-print" aria-hidden="true"></i> Print
-        </button>
-    </div>
+    <header class="borrower-page-header">
+        <div class="page-heading">
+            <span class="page-heading-icon" aria-hidden="true"><i class="fas fa-file-signature"></i></span>
+            <div>
+                <h1>Borrower Form</h1>
+                <p>Create and print a property borrowing record</p>
+            </div>
+        </div>
+    </header>
 
-    <section class="borrower-sheet" aria-label="Borrower's form">
+    <?php if ($save_error !== ''): ?>
+        <div class="alert alert-danger" role="alert"><?= htmlspecialchars($save_error, ENT_QUOTES, 'UTF-8') ?></div>
+    <?php endif; ?>
+
+    <div class="borrower-workspace">
+        <div class="form-toolbar" aria-label="Borrower form actions">
+            <span class="toolbar-label">Borrower document</span>
+            <div class="toolbar-actions">
+                <button type="submit" class="save-button" form="borrowerForm" name="save_borrower" value="1">
+                    <i class="fas fa-save" aria-hidden="true"></i> Save
+                </button>
+                <button type="button" class="add-item-button" onclick="addItemRow()">
+                    <i class="fas fa-plus" aria-hidden="true"></i> Add Item
+                </button>
+                <button type="button" class="remove-item-button" onclick="removeItemRow()">
+                    <i class="fas fa-minus" aria-hidden="true"></i> Remove Item
+                </button>
+                <button type="button" class="print-button" onclick="printBorrowerForm()">
+                    <i class="fas fa-print" aria-hidden="true"></i> Print
+                </button>
+            </div>
+        </div>
+
+        <section class="borrower-sheet" aria-label="Borrower's form">
         <header class="letterhead">
             <div class="letterhead-brand">
                 <img class="letterhead-logo" src="<?= htmlspecialchars($school_logo, ENT_QUOTES, 'UTF-8') ?>" alt="Davao Central College seal">
@@ -689,27 +1041,27 @@ include '../includes/header.php';
             <h2 class="form-heading">BORROWER’S FORM</h2>
             <p class="form-subtitle">(This form is used to borrow items/materials.)</p>
 
-            <form id="borrowerForm" autocomplete="off">
+            <form id="borrowerForm" method="post" action="../actions/add_borrower.php" autocomplete="off">
                 <div class="borrower-fields">
                     <div class="field-row">
                         <label for="borrowerName">Borrower’s Name:</label>
-                        <input id="borrowerName" name="borrower_name" type="text">
+                        <input id="borrowerName" name="borrower_name" type="text" maxlength="255" value="<?= htmlspecialchars($form_values['borrower_name'], ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
                     <div class="field-row">
                         <label for="dateBorrowed">Date Borrowed:</label>
-                        <input id="dateBorrowed" name="date_borrowed" type="date">
+                        <input id="dateBorrowed" name="date_borrowed" type="date" value="<?= htmlspecialchars($form_values['date_borrowed'], ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
                     <div class="field-row">
                         <label for="departmentUnit">Department/Unit:</label>
-                        <input id="departmentUnit" name="department_unit" type="text">
+                        <input id="departmentUnit" name="department_unit" type="text" maxlength="255" value="<?= htmlspecialchars($form_values['department_unit'], ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                     <div class="field-row">
                         <label for="expectedReturn">Expected Date of Return:</label>
-                        <input id="expectedReturn" name="expected_return" type="date">
+                        <input id="expectedReturn" name="expected_return" type="date" value="<?= htmlspecialchars($form_values['expected_return'], ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                     <div class="field-row field-purpose">
                         <label for="purpose">Purpose:</label>
-                        <input id="purpose" name="purpose" type="text">
+                        <input id="purpose" name="purpose" type="text" maxlength="255" value="<?= htmlspecialchars($form_values['purpose'], ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                 </div>
 
@@ -729,14 +1081,14 @@ include '../includes/header.php';
                         </tr>
                     </thead>
                     <tbody id="borrowerItems">
-                        <?php for ($row = 0; $row < 7; $row++): ?>
+                        <?php foreach ($form_items as $row => $item): ?>
                             <tr class="item-row">
-                                <td><input type="text" name="items[<?= $row ?>][material]" aria-label="Item or material"></td>
-                                <td class="quantity-cell"><input type="number" min="0" name="items[<?= $row ?>][quantity]" aria-label="Quantity"></td>
-                                <td><input type="text" name="items[<?= $row ?>][description]" aria-label="Specific description"></td>
-                                <td><input type="text" name="items[<?= $row ?>][remarks]" aria-label="Remarks"></td>
+                                <td><input type="text" maxlength="255" name="items[<?= $row ?>][material]" aria-label="Item or material" value="<?= htmlspecialchars($item['material'], ENT_QUOTES, 'UTF-8') ?>"></td>
+                                <td class="quantity-cell"><input type="number" min="1" name="items[<?= $row ?>][quantity]" aria-label="Quantity" value="<?= htmlspecialchars($item['quantity'], ENT_QUOTES, 'UTF-8') ?>"></td>
+                                <td><input type="text" maxlength="255" name="items[<?= $row ?>][description]" aria-label="Specific description" value="<?= htmlspecialchars($item['description'], ENT_QUOTES, 'UTF-8') ?>"></td>
+                                <td><input type="text" maxlength="255" name="items[<?= $row ?>][remarks]" aria-label="Remarks" value="<?= htmlspecialchars($item['remarks'], ENT_QUOTES, 'UTF-8') ?>"></td>
                             </tr>
-                        <?php endfor; ?>
+                        <?php endforeach; ?>
                     </tbody>
                 </table>
 
@@ -748,6 +1100,7 @@ include '../includes/header.php';
                 <section class="signature-section" aria-label="Approval signatures">
                     <div class="signature-block">
                         <div class="signature-title">Prepared by:</div>
+                        <span class="signature-person" id="preparedByName"></span>
                         <div class="signature-line"></div>
                         <div class="signature-role">Borrower</div>
                     </div>
@@ -757,13 +1110,14 @@ include '../includes/header.php';
                         <div class="signature-role">Immediate Head</div>
                     </div>
                     <div class="signature-block recommendation-block">
-                        <div class="signature-title">Recommending Approval:</div>
                         <div class="recommendation-signers">
-                            <div>
+                            <div class="recommendation-signer">
+                                <div class="signature-title">Recommending Approval by:</div>
                                 <div class="signature-line"></div>
                                 <div class="signature-role">General Service Head</div>
                             </div>
-                            <div>
+                            <div class="recommendation-signer">
+                                <div class="signature-title">Recommending Approval by:</div>
                                 <div class="signature-line"></div>
                                 <div class="signature-role">Property Custodian</div>
                             </div>
@@ -777,24 +1131,34 @@ include '../includes/header.php';
                 </section>
             </form>
         </div>
-    </section>
+        </section>
+    </div>
 </main>
 
 <div id="printCopies" class="print-copies" aria-hidden="true"></div>
 
 <script>
-    let nextItemIndex = 7;
+    let nextItemIndex = <?= count($form_items) ?>;
     let printPaddingRows = [];
     const printCopies = document.getElementById('printCopies');
+    const borrowerNameInput = document.getElementById('borrowerName');
+    const preparedByName = document.getElementById('preparedByName');
+
+    function syncPreparedByName() {
+        preparedByName.textContent = borrowerNameInput.value.trim();
+    }
+
+    borrowerNameInput.addEventListener('input', syncPreparedByName);
+    syncPreparedByName();
 
     function addItemRow() {
         const row = document.createElement('tr');
         row.className = 'item-row';
         row.innerHTML = `
-            <td><input type="text" name="items[${nextItemIndex}][material]" aria-label="Item or material"></td>
-            <td class="quantity-cell"><input type="number" min="0" name="items[${nextItemIndex}][quantity]" aria-label="Quantity"></td>
-            <td><input type="text" name="items[${nextItemIndex}][description]" aria-label="Specific description"></td>
-            <td><input type="text" name="items[${nextItemIndex}][remarks]" aria-label="Remarks"></td>
+            <td><input type="text" maxlength="255" name="items[${nextItemIndex}][material]" aria-label="Item or material"></td>
+            <td class="quantity-cell"><input type="number" min="1" name="items[${nextItemIndex}][quantity]" aria-label="Quantity"></td>
+            <td><input type="text" maxlength="255" name="items[${nextItemIndex}][description]" aria-label="Specific description"></td>
+            <td><input type="text" maxlength="255" name="items[${nextItemIndex}][remarks]" aria-label="Remarks"></td>
         `;
         document.getElementById('borrowerItems').appendChild(row);
         nextItemIndex++;
@@ -808,13 +1172,15 @@ include '../includes/header.php';
     }
 
     function preparePrintCopies() {
+        syncPreparedByName();
+
         if (printCopies.childElementCount > 0) {
             return;
         }
 
         const tbody = document.getElementById('borrowerItems');
         const rowCount = tbody.querySelectorAll('.item-row').length;
-        const rowsToAdd = Math.max(0, 7 - rowCount);
+        const rowsToAdd = Math.max(0, 10 - rowCount);
 
         for (let i = 0; i < rowsToAdd; i++) {
             const row = document.createElement('tr');
