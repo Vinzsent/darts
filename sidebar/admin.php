@@ -164,10 +164,16 @@ $current_page = basename($_SERVER['PHP_SELF']);
             <span class="font-medium">Transfer Request</span>
         </a>
 
-        <a href="borrowers_forms.php"
-           class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?= ($current_page == 'borrowers_forms.php') ? 'bg-yellow-400 text-[#073b1d] shadow-lg' : 'hover:bg-white/10' ?>">
-            <i class="fas fa-user-tag w-6 <?= ($current_page == 'borrowers_forms.php') ? 'text-[#073b1d]' : 'text-white/70 group-hover:text-white' ?>"></i>
-            <span class="font-medium">Borrowers Form</span>
+        <a href="borrowers.php"
+           class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?= in_array($current_page, ['borrowers.php', 'borrowers_forms.php'], true) ? 'bg-yellow-400 text-[#073b1d] shadow-lg' : 'hover:bg-white/10' ?>">
+            <i class="fas fa-user-tag w-6 <?= in_array($current_page, ['borrowers.php', 'borrowers_forms.php'], true) ? 'text-[#073b1d]' : 'text-white/70 group-hover:text-white' ?>"></i>
+            <span class="font-medium">Borrowers</span>
+        </a>
+
+        <a href="equipment_usage.php"
+           class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?= in_array($current_page, ['equipment_usage.php', 'equipment_usage_print.php'], true) ? 'bg-yellow-400 text-[#073b1d] shadow-lg' : 'hover:bg-white/10' ?>">
+            <i class="fas fa-clipboard-check w-6 <?= in_array($current_page, ['equipment_usage.php', 'equipment_usage_print.php'], true) ? 'text-[#073b1d]' : 'text-white/70 group-hover:text-white' ?>"></i>
+            <span class="font-medium">Equipment Usage</span>
         </a>
 
         <div class="pt-4 pb-2 px-4">
