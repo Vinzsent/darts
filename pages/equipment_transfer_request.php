@@ -30,6 +30,20 @@ if (isset($_SESSION['error'])) {
     $session_error = $_SESSION['error'];
     unset($_SESSION['error']);
 }
+$form_values = is_array($_SESSION['transfer_form_values'] ?? null)
+    ? $_SESSION['transfer_form_values']
+    : [];
+unset($_SESSION['transfer_form_values']);
+$form_value = static function ($key, $default = '') use ($form_values) {
+    $value = $form_values[$key] ?? $default;
+    return htmlspecialchars(is_string($value) ? $value : '', ENT_QUOTES, 'UTF-8');
+};
+$selected_transfer_types = is_array($form_values['transfer_type'] ?? null)
+    ? array_values(array_intersect(['permanent', 'temporary'], $form_values['transfer_type']))
+    : [];
+$selected_from_department = is_string($form_values['from_department'] ?? null) ? $form_values['from_department'] : '';
+$selected_to_department = is_string($form_values['to_department'] ?? null) ? $form_values['to_department'] : '';
+$is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
 ?>
 
 <style>
@@ -185,6 +199,23 @@ if (isset($_SESSION['error'])) {
         justify-content: center;
         font-weight: bold;
         color: var(--primary-green);
+    }
+
+    .print-contact-banner,
+    .print-only-break,
+    .checkbox-underline {
+        display: none;
+    }
+
+    .college-logo i {
+        display: none;
+    }
+
+    .college-seal {
+        display: block;
+        width: 54px;
+        height: 54px;
+        object-fit: contain;
     }
 
     .college-info {
@@ -575,6 +606,418 @@ if (isset($_SESSION['error'])) {
             gap: 10px;
         }
     }
+
+    @media print {
+        @page {
+            size: 8.5in 13in;
+            margin: .15in;
+        }
+
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            color: #111 !important;
+            font-family: Arial, sans-serif !important;
+            font-size: 12px !important;
+        }
+
+        body * {
+            visibility: hidden !important;
+        }
+
+        .transfer-container,
+        .transfer-container * {
+            visibility: visible !important;
+        }
+
+        .sidebar,
+        .content-header,
+        .action-buttons {
+            display: none !important;
+        }
+
+        .main-content {
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: 0 !important;
+            background: #fff !important;
+        }
+
+        .transfer-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            margin: 0 !important;
+            overflow: visible !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: #fff !important;
+            box-shadow: none !important;
+        }
+
+        .transfer-header {
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: #fff !important;
+            color: #111 !important;
+            text-align: center;
+        }
+
+        .college-header {
+            display: grid;
+            grid-template-columns: 95px 1fr 100px;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 7px;
+        }
+
+        .college-logo {
+            width: 82px;
+            height: 82px;
+            border: 0 !important;
+            background: transparent !important;
+        }
+
+        .college-logo i {
+            display: none;
+        }
+
+        .college-seal {
+            display: block !important;
+            width: 82px;
+            height: 82px;
+            object-fit: contain;
+        }
+
+        .college-info {
+            margin: 0;
+        }
+
+        .college-name {
+            margin: 0;
+            color: #7dbb80 !important;
+            font-size: 30px;
+            letter-spacing: 1px;
+        }
+
+        .college-subtitle {
+            margin: 2px 0;
+            color: #7dbb80 !important;
+            font-size: 14px;
+            opacity: 1;
+        }
+
+        .college-subtitle:first-of-type {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .form-code {
+            width: 100px;
+            box-sizing: border-box;
+            padding: 7px 4px;
+            border: 1px solid #888 !important;
+            border-radius: 0;
+            background: #fff !important;
+            color: #555 !important;
+            font-size: 11px;
+            font-weight: 400;
+            line-height: 1.25;
+        }
+
+        .print-contact-banner {
+            display: flex !important;
+            justify-content: space-around;
+            gap: 8px;
+            margin: 0 0 10px;
+            padding: 6px 8px;
+            background: #80bd83 !important;
+            color: #fff !important;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .transfer-title {
+            margin: 0 0 15px;
+            color: #111 !important;
+            font-size: 13px;
+            letter-spacing: 0;
+            line-height: 1.25;
+        }
+
+        .print-only-break {
+            display: inline;
+        }
+
+        .form-content {
+            width: 80%;
+            margin: 0 auto;
+            padding: 0 !important;
+        }
+
+        .form-row {
+            display: flex;
+            align-items: baseline;
+            gap: 0;
+            margin: 0 0 4px;
+        }
+
+        .form-group {
+            display: flex;
+            width: 100%;
+            flex: 0 0 auto;
+            align-items: baseline;
+            gap: 4px;
+            margin: 0;
+        }
+
+        .form-group label,
+        .section-field label {
+            display: inline-block;
+            margin: 0;
+            color: #111 !important;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .form-control,
+        .underline-input {
+            height: 12px !important;
+            min-height: 0 !important;
+            padding: 0 2px !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #111 !important;
+            font-family: Arial, sans-serif !important;
+            font-size: 11px !important;
+        }
+
+        .underline-input {
+            border-bottom: 1px solid #111 !important;
+        }
+
+        #description {
+            width: 250px !important;
+        }
+
+        #serialModel {
+            width: 196px !important;
+        }
+
+        #reasonTransfer {
+            width: auto !important;
+            flex: 1;
+            min-width: 0;
+        }
+
+        #transferDate,
+        #returnDate {
+            width: 150px !important;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 3px;
+            margin: 6px 0;
+        }
+
+        .checkbox-item {
+            gap: 0;
+        }
+
+        .checkbox-item label {
+            color: #111 !important;
+            font-size: 11px;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            display: none;
+        }
+
+        .checkbox-underline {
+            position: relative;
+            display: inline-block;
+            width: 68px;
+            height: 12px;
+            margin-left: 4px;
+            box-sizing: border-box;
+            border-bottom: 1px solid #111;
+            vertical-align: baseline;
+        }
+
+        .checkbox-item input[type="checkbox"]:checked + label + .checkbox-underline::after {
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            content: "X";
+            color: #111;
+            font-size: 10px;
+            line-height: 1;
+            transform: translate(-50%, -50%);
+        }
+
+        input[type="date"] {
+            appearance: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="date"]::-webkit-clear-button,
+        input[type="date"]::-webkit-inner-spin-button {
+            display: none !important;
+            -webkit-appearance: none;
+        }
+
+        .transfer-sections {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            margin: 16px 0 10px;
+            padding: 0 4px;
+            border: 1px solid #111 !important;
+            border-radius: 0;
+            background: #fff !important;
+        }
+
+        .transfer-from {
+            margin: 0 -4px;
+            padding: 2px 4px 0;
+            border-bottom: 1px solid #111;
+        }
+
+        .transfer-to {
+            padding: 2px 0 0;
+        }
+
+        .transfer-sections h4 {
+            margin: 0 0 16px;
+            padding: 0;
+            border: 0;
+            color: #111 !important;
+            font-size: 11px;
+            letter-spacing: 0;
+            text-decoration: underline;
+        }
+
+        .section-field {
+            display: flex;
+            align-items: baseline;
+            margin: 0 0 32px;
+        }
+
+        .section-field .form-control {
+            width: auto;
+            flex: 1;
+            min-width: 0;
+            appearance: none;
+        }
+
+        .signatures-section {
+            margin: 12px 0 0;
+            padding: 0;
+            border: 0;
+        }
+
+        .section-title {
+            display: none;
+        }
+
+        .signatures-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 70px 0;
+            margin: 0;
+        }
+
+        .signature-box {
+            display: flex;
+            min-height: 0;
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 4px 5px;
+            border: 0 !important;
+            border-radius: 0;
+            background: transparent !important;
+            text-align: left;
+        }
+
+        .signature-box:nth-child(3),
+        .signature-box:nth-child(4) {
+            grid-column: 1;
+        }
+
+        .signature-title {
+            order: 0;
+            margin: 0 0 34px;
+            color: #111 !important;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .signature-line {
+            order: 1;
+            width: 187px;
+            height: 1px;
+            margin: 0 0 2px;
+            padding: 0;
+            border-bottom: 1px solid #111 !important;
+        }
+
+        .signature-subtitle {
+            order: 2;
+            color: #111 !important;
+            font-size: 11px;
+            font-style: normal;
+        }
+
+        .signature-role {
+            order: 3;
+            margin: 0 0 0 12px;
+            color: #111 !important;
+            font-size: 11px;
+            font-weight: 400;
+        }
+
+        .signature-box:nth-child(3) .signature-line,
+        .signature-box:nth-child(4) .signature-line {
+            display: none;
+        }
+
+        .signature-box:nth-child(3) .signature-subtitle,
+        .signature-box:nth-child(4) .signature-subtitle {
+            font-weight: 700;
+            text-decoration: underline;
+        }
+
+        .signature-box:nth-child(3) .signature-title,
+        .signature-box:nth-child(4) .signature-title {
+            margin-bottom: 24px;
+        }
+
+        .form-row,
+        .transfer-sections,
+        .signatures-grid {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+    }
 </style>
 
 <!-- Sidebar -->
@@ -593,11 +1036,12 @@ if (isset($_SESSION['error'])) {
             <div class="college-header">
                 <div class="college-logo">
                     <i class="fas fa-university"></i>
+                    <img class="college-seal" src="../assets/images/DCC2.png" alt="Davao Central College seal">
                 </div>
                 <div class="college-info">
                     <h2 class="college-name">Davao Central College</h2>
                     <p class="college-subtitle">Property Custodian</p>
-                    <p class="college-subtitle">Juan dela Cruz St., Toril, Davao City</p>
+                    <p class="college-subtitle">Juan dela Cruz St., Toril, Davao City, Philippines</p>
                 </div>
                 <div class="form-code">
                     PC-005<br>
@@ -606,7 +1050,12 @@ if (isset($_SESSION['error'])) {
                     July 2022
                 </div>
             </div>
-            <h2 class="transfer-title">Request Form for Transfer of Equipment/Furniture Between Department/Unit/Office</h2>
+            <div class="print-contact-banner">
+                <span>• Office Email: dccpropertycustodian@gmail.com</span>
+                <span>• Email Address: davaocentralcollege2011@gmail.com</span>
+                <span>• Website: www.dcc.edu.ph</span>
+            </div>
+            <h2 class="transfer-title">Request Form for Transfer of Equipment/Furniture Between<br class="print-only-break"> Department/Unit/Office</h2>
         </div>
 
         <div class="form-content">
@@ -615,48 +1064,50 @@ if (isset($_SESSION['error'])) {
                 <div class="form-row">
                     <div class="form-group">
                         <label for="description">Description of Item(s):</label>
-                        <input type="text" id="description" name="description" class="form-control underline-input" required>
+                        <input type="text" id="description" name="description" class="form-control underline-input" value="<?= $form_value('description') ?>" required>
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
                         <label for="serialModel">Serial #/Model#:</label>
-                        <input type="text" id="serialModel" name="serial_model" class="form-control underline-input">
+                        <input type="text" id="serialModel" name="serial_model" class="form-control underline-input" value="<?= $form_value('serial_model') ?>">
                     </div>
                 </div>
 
                 <!-- Transfer Type -->
                 <div class="checkbox-group">
                     <div class="checkbox-item">
-                        <input type="checkbox" id="permanent" name="transfer_type[]" value="permanent">
+                        <input type="checkbox" id="permanent" name="transfer_type[]" value="permanent" <?= in_array('permanent', $selected_transfer_types, true) ? 'checked' : '' ?>>
                         <label for="permanent">Permanent Transfer:</label>
+                        <span class="checkbox-underline" aria-hidden="true"></span>
                     </div>
                     <div class="checkbox-item">
-                        <input type="checkbox" id="temporary" name="transfer_type[]" value="temporary">
+                        <input type="checkbox" id="temporary" name="transfer_type[]" value="temporary" <?= $is_temporary_transfer ? 'checked' : '' ?>>
                         <label for="temporary">Temporary Transfer:</label>
+                        <span class="checkbox-underline" aria-hidden="true"></span>
                     </div>
                 </div>
 
                 <!-- Date of Return Field - Hidden by default -->
-                <div class="form-row" id="returnDateRow" style="display: none;">
+                <div class="form-row" id="returnDateRow" style="display: <?= $is_temporary_transfer ? 'block' : 'none' ?>;">
                     <div class="form-group">
                         <label for="returnDate">Date of Return:</label>
-                        <input type="date" id="returnDate" name="return_date" class="form-control underline-input">
+                        <input type="date" id="returnDate" name="return_date" class="form-control underline-input" value="<?= $form_value('return_date') ?>">
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
                         <label for="reasonTransfer">Reason of Transfer:</label>
-                        <input type="text" id="reasonTransfer" name="reason_transfer" class="form-control underline-input" required>
+                        <input type="text" id="reasonTransfer" name="reason_transfer" class="form-control underline-input" value="<?= $form_value('reason_transfer') ?>" required>
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
                         <label for="transferDate">Date:</label>
-                        <input type="date" id="transferDate" name="transfer_date" class="form-control underline-input" value="<?= date('Y-m-d') ?>" required>
+                        <input type="date" id="transferDate" name="transfer_date" class="form-control underline-input" value="<?= $form_value('transfer_date', date('Y-m-d')) ?>" required>
                     </div>
                 </div>
 
@@ -667,19 +1118,19 @@ if (isset($_SESSION['error'])) {
                         <div class="section-field">
                             <label for="fromDept">Department/Unit/Office Name:</label>
                             <select id="fromDept" name="from_department" class="form-control" required>
-                                <option value="">Select Department</option>
+                                <option value="" <?= $selected_from_department === '' ? 'selected' : '' ?>>Select Department</option>
                                 <?php foreach ($departments as $dept): ?>
-                                    <option value="<?= htmlspecialchars($dept) ?>"><?= htmlspecialchars($dept) ?></option>
+                                    <option value="<?= htmlspecialchars($dept, ENT_QUOTES, 'UTF-8') ?>" <?= $selected_from_department === $dept ? 'selected' : '' ?>><?= htmlspecialchars($dept, ENT_QUOTES, 'UTF-8') ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="section-field">
                             <label for="fromPropertyCode">Property Code:</label>
-                            <input type="text" id="fromPropertyCode" name="from_property_code" class="form-control">
+                            <input type="text" id="fromPropertyCode" name="from_property_code" class="form-control" value="<?= $form_value('from_property_code') ?>">
                         </div>
                         <div class="section-field">
                             <label for="fromBuildingRoom">Building and Room Number:</label>
-                            <input type="text" id="fromBuildingRoom" name="from_building_room" class="form-control">
+                            <input type="text" id="fromBuildingRoom" name="from_building_room" class="form-control" value="<?= $form_value('from_building_room') ?>">
                         </div>
                     </div>
 
@@ -688,19 +1139,19 @@ if (isset($_SESSION['error'])) {
                         <div class="section-field">
                             <label for="toDept">Department/Unit/Office Name:</label>
                             <select id="toDept" name="to_department" class="form-control" required>
-                                <option value="">Select Department</option>
+                                <option value="" <?= $selected_to_department === '' ? 'selected' : '' ?>>Select Department</option>
                                 <?php foreach ($departments as $dept): ?>
-                                    <option value="<?= htmlspecialchars($dept) ?>"><?= htmlspecialchars($dept) ?></option>
+                                    <option value="<?= htmlspecialchars($dept, ENT_QUOTES, 'UTF-8') ?>" <?= $selected_to_department === $dept ? 'selected' : '' ?>><?= htmlspecialchars($dept, ENT_QUOTES, 'UTF-8') ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="section-field">
                             <label for="toPropertyCode">Property Code:</label>
-                            <input type="text" id="toPropertyCode" name="to_property_code" class="form-control">
+                            <input type="text" id="toPropertyCode" name="to_property_code" class="form-control" value="<?= $form_value('to_property_code') ?>">
                         </div>
                         <div class="section-field">
                             <label for="toBuildingRoom">Building and Room Number:</label>
-                            <input type="text" id="toBuildingRoom" name="to_building_room" class="form-control">
+                            <input type="text" id="toBuildingRoom" name="to_building_room" class="form-control" value="<?= $form_value('to_building_room') ?>">
                         </div>
                     </div>
                 </div>
@@ -753,6 +1204,29 @@ if (isset($_SESSION['error'])) {
         </div>
     </div>
 </div>
+
+<?php if ($session_message !== '' || $session_error !== ''): ?>
+    <?php $feedback_is_success = $session_message !== ''; ?>
+    <div class="modal fade" id="transferFeedbackModal" tabindex="-1" aria-labelledby="transferFeedbackTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header <?= $feedback_is_success ? 'bg-success text-white' : 'bg-danger text-white' ?>">
+                    <h5 class="modal-title" id="transferFeedbackTitle">
+                        <i class="fas <?= $feedback_is_success ? 'fa-circle-check' : 'fa-circle-exclamation' ?> me-2" aria-hidden="true"></i>
+                        <?= $feedback_is_success ? 'Request Submitted Successfully' : 'Request Submission Failed' ?>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <?= htmlspecialchars((string)($feedback_is_success ? $session_message : $session_error), ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn <?= $feedback_is_success ? 'btn-success' : 'btn-secondary' ?>" data-bs-dismiss="modal">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 
 <script>
     // Clear form function
@@ -861,6 +1335,17 @@ if (isset($_SESSION['error'])) {
             }
         });
     });
+
+    <?php if ($session_message !== '' || $session_error !== ''): ?>
+        document.addEventListener('DOMContentLoaded', function() {
+            const feedbackModal = document.getElementById('transferFeedbackModal');
+            if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(feedbackModal).show();
+            } else {
+                window.alert(feedbackModal.querySelector('.modal-body').textContent.trim());
+            }
+        });
+    <?php endif; ?>
 </script>
 
 <?php include '../includes/footer.php'; ?>
