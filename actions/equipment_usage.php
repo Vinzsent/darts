@@ -337,5 +337,10 @@ if (!$conn->commit()) {
 $_SESSION['equipment_usage_success'] = $operation === 'create'
     ? 'Equipment usage report saved successfully.'
     : 'Equipment usage report updated successfully.';
-header('Location: ../pages/equipment_usage.php?edit=' . $usage_id);
+unset($_SESSION['equipment_usage_form']);
+if ($operation === 'create') {
+    header('Location: ../pages/equipment_usage.php');
+} else {
+    header('Location: ../pages/equipment_usage.php?edit=' . $usage_id);
+}
 exit;
