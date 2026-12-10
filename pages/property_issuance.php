@@ -622,8 +622,8 @@ if (isset($_SESSION['error'])) {
     /* Print Styles */
     @media print {
         @page {
-            size: A4 portrait;
-            margin: 1cm;
+            size: 8.5in 13in;
+            margin: 0.35in;
         }
 
         body {
@@ -660,61 +660,60 @@ if (isset($_SESSION['error'])) {
         }
 
         .print-container {
-            display: none !important;
+            display: block !important;
             width: 100% !important;
             margin: 0 auto !important;
         }
 
         .print-title {
             text-align: center !important;
-            margin: 0 0 10px 0 !important;
+            margin: 4px 0 8px 0 !important;
             text-transform: uppercase !important;
-            font-size: 14px !important;
+            font-size: 12px !important;
             font-weight: bold !important;
-            color: #073b1d !important;
-            border-bottom: 2px solid #073b1d !important;
-            padding-bottom: 8px !important;
+            color: #111 !important;
+            border: 0 !important;
+            padding-bottom: 0 !important;
         }
 
         .print-info {
-            margin-bottom: 10px !important;
-            font-size: 11px !important;
+            margin-bottom: 8px !important;
+            font-size: 9px !important;
         }
 
         .print-info p {
-            margin: 3px 0 !important;
+            margin: 2px 0 !important;
         }
 
         .print-table {
             border-collapse: collapse !important;
             width: 100% !important;
-            margin-bottom: 15px !important;
-            font-size: 11px !important;
+            margin-bottom: 8px !important;
+            font-size: 8px !important;
         }
 
         .print-table th,
         .print-table td {
-            border: 1px solid #dee2e6 !important;
-            padding: 6px !important;
+            border: 1px solid #111 !important;
+            padding: 3px !important;
             text-align: center !important;
         }
 
         .print-table th {
-            background: #f8f9fa !important;
+            background: #fff !important;
             font-weight: 600 !important;
-            text-transform: uppercase !important;
-            font-size: 11px !important;
-            padding: 8px !important;
-            color: #073b1d !important;
+            font-size: 8px !important;
+            padding: 4px !important;
+            color: #111 !important;
         }
 
         .print-signatures {
-            margin-top: 20px !important;
-            font-size: 11px !important;
+            margin-top: 12px !important;
+            font-size: 9px !important;
         }
 
         .print-sign-section {
-            margin-bottom: 25px !important;
+            margin-bottom: 13px !important;
             page-break-inside: avoid !important;
         }
 
@@ -723,23 +722,23 @@ if (isset($_SESSION['error'])) {
             font-weight: 600 !important;
             text-decoration: underline !important;
             display: block !important;
-            margin-top: 30px !important;
-            font-size: 11px !important;
+            margin-top: 14px !important;
+            font-size: 9px !important;
         }
 
         .print-role {
             display: block !important;
             margin-top: -2px !important;
-            font-size: 10px !important;
+            font-size: 8px !important;
             color: #666 !important;
         }
 
         .print-received {
-            margin-top: 35px !important;
+            margin-top: 20px !important;
         }
 
         .print-line {
-            margin-top: 35px !important;
+            margin-top: 20px !important;
             border-top: 1px solid #000 !important;
             width: 200px !important;
         }
@@ -753,7 +752,54 @@ if (isset($_SESSION['error'])) {
 
         /* Ensure print container is always visible during print */
         .print-letterhead {
-            margin-bottom: 12px !important;
+            margin-bottom: 6px !important;
+        }
+
+        .print-letterhead .pl-top {
+            padding: 3px 0 5px !important;
+        }
+
+        .print-letterhead .pl-logo {
+            width: 64px !important;
+            height: 58px !important;
+            border: 0 !important;
+            padding: 0 !important;
+        }
+
+        .print-letterhead .pl-school {
+            font-size: 21px !important;
+        }
+
+        .print-letterhead .pl-role {
+            font-size: 11px !important;
+            letter-spacing: 1px !important;
+        }
+
+        .print-letterhead .pl-address {
+            margin-top: 2px !important;
+            font-size: 9px !important;
+        }
+
+        .print-letterhead .pl-contacts {
+            font-size: 8px !important;
+        }
+
+        .print-letterhead .pl-doc-box {
+            width: 78px !important;
+            min-height: 48px !important;
+            padding: 4px !important;
+            font-size: 7px !important;
+        }
+
+        .print-letterhead .pl-banner {
+            justify-content: space-between !important;
+            gap: 8px !important;
+            margin-top: 2px !important;
+            padding: 4px 8px !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: #00880d !important;
+            font-size: 7px !important;
         }
     }
 
@@ -944,7 +990,7 @@ if (isset($_SESSION['error'])) {
                         <i class="fas fa-undo"></i> Clear
                     </button>
                     <button type="button" class="btn-action btn-success" onclick="printForm()">
-                        <i class="fas fa-print"></i> Print
+                        <i class="fas fa-print"></i> Print Preview
                     </button>
                     <button type="submit" class="btn-action btn-primary">
                         <i class="fas fa-save"></i> Save
@@ -1192,8 +1238,78 @@ if (isset($_SESSION['error'])) {
         }
     }
 
-    // Print form
+    // Populate the print-only slip from the current form before opening print preview.
     function printForm() {
+        const form = document.getElementById('issuanceForm');
+        if (!form.reportValidity()) {
+            return;
+        }
+
+        const fieldValues = {
+            'print-transferring': form.elements.transferring_dept.value || '_____________________________',
+            'print-receiving': form.elements.receiving_dept.value || '_______________________________',
+            'print-reason': form.elements.reason_transfer.value || '_____________________________________________________________________'
+        };
+        Object.keys(fieldValues).forEach(function (id) {
+            document.getElementById(id).textContent = fieldValues[id];
+        });
+
+        const dateValue = form.elements.transfer_date.value;
+        const dateParts = dateValue.split('-');
+        document.getElementById('print-date').textContent = dateParts.length === 3
+            ? dateParts[1] + '/' + dateParts[2] + '/' + dateParts[0]
+            : '__________';
+
+        const timeValue = form.elements.transfer_time.value;
+        const timeParts = timeValue.split(':');
+        if (timeParts.length === 2) {
+            const hour = parseInt(timeParts[0], 10);
+            const minute = timeParts[1];
+            const hour12 = (hour % 12) || 12;
+            document.getElementById('print-time').textContent =
+                hour12 + ':' + minute + ' ' + (hour >= 12 ? 'PM' : 'AM');
+        } else {
+            document.getElementById('print-time').textContent = '__________';
+        }
+
+        const printRows = [];
+        document.querySelectorAll('#itemsTableBody tr').forEach(function (row) {
+            const itemSelect = row.querySelector('.item-select');
+            if (!itemSelect || !itemSelect.value) {
+                return;
+            }
+
+            const selectedOption = itemSelect.options[itemSelect.selectedIndex];
+            const itemName = selectedOption.textContent.trim().replace(/\s*\(Stock:\s*[\d,]+\)\s*$/, '');
+            const quantityInput = row.querySelector('input[name$="[quantity]"]');
+            const descriptionInput = row.querySelector('input[name$="[description]"]');
+            const serialInput = row.querySelector('input[name$="[serial_number]"]');
+            const transferringCodeInput = row.querySelector('input[name$="[transferring_code]"]');
+            const receivingCodeInput = row.querySelector('input[name$="[receiving_code]"]');
+            printRows.push([
+                quantityInput ? quantityInput.value : '',
+                itemName,
+                descriptionInput ? descriptionInput.value : '',
+                serialInput ? serialInput.value : '',
+                transferringCodeInput ? transferringCodeInput.value : '',
+                receivingCodeInput ? receivingCodeInput.value : ''
+            ]);
+        });
+
+        const printTableBody = document.getElementById('print-table-body');
+        printTableBody.innerHTML = '';
+        const rowsToPrint = Math.max(8, printRows.length);
+        for (let index = 0; index < rowsToPrint; index++) {
+            const tableRow = document.createElement('tr');
+            const rowValues = printRows[index] || ['', '', '', '', '', ''];
+            rowValues.forEach(function (value) {
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                tableRow.appendChild(cell);
+            });
+            printTableBody.appendChild(tableRow);
+        }
+
         window.print();
     }
 
