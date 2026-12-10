@@ -114,13 +114,20 @@ include '../includes/header.php';
     }
     .usage-sheet {
         width: min(100% - 32px, 820px);
-        min-height: 560px;
+        min-height: 1120px;
         margin: 0 auto 30px;
         padding: 12px 18px 18px;
         border: 1px solid #d6ddd8;
         background: #fff;
         box-shadow: 0 12px 34px rgba(20, 45, 30, .12);
         box-sizing: border-box;
+    }
+    .usage-copy {
+        padding: 8px 0 18px;
+    }
+    .usage-copy + .usage-copy {
+        padding-top: 18px;
+        border-top: 1px dashed #87928b;
     }
     .usage-letterhead {
         display: grid;
@@ -269,6 +276,12 @@ include '../includes/header.php';
         margin-bottom: 17px;
         white-space: nowrap;
     }
+    .usage-signature-name {
+        min-height: 16px;
+        margin-bottom: 2px;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
     .usage-signature-line {
         width: 78%;
         margin-bottom: 4px;
@@ -305,8 +318,8 @@ include '../includes/header.php';
         }
     }
     @page {
-        size: A4 portrait;
-        margin: 8mm;
+        size: 8.5in 13in;
+        margin: 0.25in;
     }
     @media print {
         body {
@@ -321,9 +334,103 @@ include '../includes/header.php';
             width: 100%;
             min-height: auto;
             margin: 0;
-            padding: 0 1mm;
+            padding: 0;
             border: 0;
             box-shadow: none;
+        }
+        .usage-copy {
+            height: 6.25in;
+            padding: 4px 5px 8px;
+            box-sizing: border-box;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        .usage-copy:not(:last-child) {
+            border-bottom: 1px dashed #777;
+        }
+        .usage-copy + .usage-copy {
+            padding-top: 4px;
+            border-top: 0;
+        }
+        .usage-letterhead {
+            grid-template-columns: 130px minmax(0, 1fr) 100px;
+            min-height: 70px;
+        }
+        .usage-logo {
+            width: 74px;
+            height: 56px;
+        }
+        .usage-office-name {
+            font-size: 15px;
+        }
+        .usage-school-address {
+            font-size: 11px;
+        }
+        .usage-document-control {
+            padding: 4px 3px;
+            font-size: 9px;
+        }
+        .usage-contact-bar {
+            gap: 5px;
+            padding: 4px 8px;
+            font-size: 9px;
+        }
+        .usage-title {
+            margin: 4px auto 1px;
+            padding: 2px 6px;
+            font-size: 14px;
+        }
+        .usage-subtitle {
+            margin-bottom: 2px;
+            font-size: 11px;
+        }
+        .usage-detail {
+            min-height: 18px;
+            padding: 1px 6px;
+            font-size: 10px;
+        }
+        .usage-condition-label {
+            min-height: 18px;
+            padding: 1px 6px;
+            font-size: 10px;
+        }
+        .usage-items-table {
+            font-size: 9px;
+        }
+        .usage-items-table th,
+        .usage-items-table td {
+            height: 20px;
+            padding: 2px 3px;
+        }
+        .usage-items-table th {
+            height: 28px;
+        }
+        .usage-remarks-label {
+            margin-top: 8px;
+            font-size: 10px;
+        }
+        .usage-remarks {
+            min-height: 22px;
+            padding: 3px 0 1px;
+            font-size: 10px;
+        }
+        .usage-signatures {
+            gap: 10px;
+            margin-top: 8px;
+            font-size: 10px;
+        }
+        .usage-signature-label {
+            margin-bottom: 8px;
+        }
+        .usage-signature-name {
+            min-height: 12px;
+            font-size: 10px;
+        }
+        .usage-signature-line {
+            margin-bottom: 3px;
+        }
+        .usage-signature-role {
+            font-size: 10px;
         }
         .usage-contact-bar,
         .usage-title {
@@ -341,6 +448,8 @@ include '../includes/header.php';
 </div>
 
 <main class="usage-sheet">
+    <?php for ($copy_number = 0; $copy_number < 2; $copy_number++): ?>
+    <section class="usage-copy" aria-label="Equipment usage report copy <?= $copy_number + 1 ?>">
     <header class="usage-letterhead">
         <div class="usage-brand">
             <img class="usage-logo" src="<?= equipment_usage_print_h($school_logo) ?>" alt="Davao Central College seal">
@@ -418,8 +527,9 @@ include '../includes/header.php';
     <div class="usage-signatures">
         <div>
             <div class="usage-signature-label">Prepared by:</div>
+            <div class="usage-signature-name"><?= equipment_usage_print_h($report['borrower_name']) ?></div>
             <div class="usage-signature-line"></div>
-            <div class="usage-signature-role"><?= equipment_usage_print_h($report['borrower_name']) ?></div>
+            <div class="usage-signature-role">Borrower</div>
         </div>
         <div>
             <div class="usage-signature-label">Noted by:</div>
@@ -432,6 +542,8 @@ include '../includes/header.php';
             <div class="usage-signature-role">Property Custodian</div>
         </div>
     </div>
+    </section>
+    <?php endfor; ?>
 </main>
 
 <script>
