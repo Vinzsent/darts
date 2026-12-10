@@ -219,6 +219,8 @@ include '../includes/sidebar.php';
     .pass-empty{padding:28px 18px;color:#718078;text-align:center}
     .pass-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;color:#718078;font-size:12px}
     .pass-preview{display:none}
+    .pass-print-copy--duplicate{display:none}
+    .pass-print-cutline{display:none}
     .pass-print-document{color:#111;font-family:Arial,sans-serif}
     .pass-print-head{display:grid;grid-template-columns:100px 1fr 120px;align-items:center;gap:12px;text-align:center}
     .pass-print-logo{width:82px;height:82px;object-fit:contain}
@@ -230,13 +232,14 @@ include '../includes/sidebar.php';
     .pass-print-title{margin:5px 0 2px;text-align:center;font-size:17px;font-weight:700}
     .pass-print-intro{text-align:center;font-size:11px;line-height:1.4}
     .pass-print-note{margin:3px 0;font-size:11px}
-    .pass-print-auth{display:flex;align-items:flex-end;gap:6px;font-size:12px}
-    .pass-print-underline{display:inline-block;min-width:190px;height:15px;border-bottom:1px solid #111;text-align:center}
-    .pass-print-role{display:block;text-align:center;font-weight:700;font-style:italic}
+    .pass-print-auth{display:flex;align-items:flex-end;gap:6px;margin-bottom:14px;font-size:12px}
+    .pass-print-field{position:relative;display:inline-block;flex:0 0 190px;height:15px}
+    .pass-print-underline{display:block;width:100%;height:15px;border-bottom:1px solid #111;text-align:center}
+    .pass-print-role{position:absolute;top:100%;left:0;width:100%;line-height:14px;text-align:center;font-weight:700;font-style:italic}
     .pass-print-table{width:100%;margin-top:5px;border-collapse:collapse;table-layout:fixed;font-size:11px}
     .pass-print-table th,.pass-print-table td{border:1px solid #111;padding:3px 5px;text-align:center;overflow-wrap:anywhere}
     .pass-print-table th{font-weight:700}
-    .pass-print-table td{height:30px}
+    .pass-print-table td{box-sizing:border-box;height:30px}
     .pass-signatures{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.35fr;gap:10px;margin-top:7px;text-align:center;font-size:11px}
     .pass-sign-title{height:15px;font-weight:700;font-style:italic}
     .pass-sign-line{height:18px;border-bottom:1px solid #111}
@@ -245,14 +248,19 @@ include '../includes/sidebar.php';
     @media(max-width:1100px){.pass-layout{grid-template-columns:1fr}.pass-content{margin-left:280px}}
     @media(max-width:700px){.pass-content{margin-left:0;padding:20px 14px}.pass-heading{align-items:flex-start;flex-direction:column}.pass-grid{grid-template-columns:1fr}.pass-item-grid{grid-template-columns:1fr 80px}.pass-item-grid .pass-field:nth-child(3){grid-column:1/-1}.pass-item-bottom{grid-template-columns:1fr}.pass-card-head{align-items:flex-start;flex-direction:column}.pass-search{width:100%}.pass-search input{flex:1}.pass-table-wrap{overflow-x:auto}.pass-table{min-width:650px}}
     @media print{
-        @page{size:13in 8.5in;margin:.28in}
+        @page{size:8.5in 13in;margin:.28in}
         body{margin:0!important;padding:0!important;background:#fff!important}
         body *{visibility:hidden!important}
         .pass-preview,.pass-preview *{visibility:visible!important}
-        .pass-preview{display:block!important;position:absolute;inset:0;width:100%;padding:0!important;background:#fff!important}
+        .pass-preview{display:flex!important;position:absolute;top:0;left:0;width:100%;height:100vh;box-sizing:border-box;flex-direction:column;justify-content:space-between;padding:0!important;background:#fff!important}
         .pass-print-actions{display:none!important}
         .pass-print-document{width:100%;font-size:11px}
-        .pass-print-table tr{break-inside:avoid}
+        .pass-print-copy{flex:0 0 auto;break-inside:avoid;page-break-inside:avoid}
+        .pass-print-copy--duplicate{display:block!important;margin-top:0}
+        .pass-print-cutline{display:block!important;position:absolute;top:50%;left:0;width:100%;height:0;border-top:1px dashed #666;text-align:center;line-height:0}
+        .pass-print-cutline:after{content:"CUT HERE";position:relative;top:-.55em;padding:0 8px;background:#fff;color:#555;font-size:9px;line-height:1}
+        .pass-print-table tr{break-inside:avoid;page-break-inside:avoid}
+        *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     }
 </style>
 
@@ -401,6 +409,7 @@ include '../includes/sidebar.php';
 </template>
 
 <div class="pass-preview" id="passPreview">
+    <div class="pass-print-copy">
     <div class="pass-print-document">
         <div class="pass-print-head">
             <img class="pass-print-logo" src="<?= property_pass_h($school_logo) ?>" alt="College seal">
@@ -420,10 +429,12 @@ include '../includes/sidebar.php';
         <div class="pass-print-intro">(This form is being used to authorize the borrower to take out an item outside the campus.<br>Present this form to the Security Guard upon exit.)</div>
         <p class="pass-print-note"><strong style="color:#d00">NOTE:</strong> Lost/Damage item/materials should be replaced immediately based on computation by Purchasing Officer and Finance Officer.</p>
         <div class="pass-print-auth">
-            <span>This will authorize</span><span class="pass-print-underline" id="previewBorrower"></span><span>of the</span>
-            <span class="pass-print-underline" id="previewDepartment"></span><span>to take out</span>
+            <span>This will authorize</span>
+            <span class="pass-print-field"><span class="pass-print-underline" id="previewBorrower"></span><span class="pass-print-role">(Borrower)</span></span>
+            <span>of the</span>
+            <span class="pass-print-field"><span class="pass-print-underline" id="previewDepartment"></span><span class="pass-print-role">(Department/Unit)</span></span>
+            <span>to take out</span>
         </div>
-        <div class="pass-print-role" style="margin-left:190px">(Borrower)</div>
         <div>the following items:</div>
         <table class="pass-print-table">
             <thead><tr><th style="width:16%">Item</th><th style="width:9%">Quantity</th><th style="width:25%">Specific Description</th><th style="width:19%">Reason for Release</th><th style="width:15%">Date of Return</th><th style="width:16%">Remarks</th></tr></thead>
@@ -437,6 +448,8 @@ include '../includes/sidebar.php';
             <div><div class="pass-sign-title">Approved by:</div><div class="pass-sign-line"></div><div class="pass-sign-role">VP for Finance and Administration</div></div>
         </div>
     </div>
+    </div>
+    <div class="pass-print-cutline" aria-hidden="true"></div>
     <div class="pass-print-actions"><button type="button" class="btn btn-success" onclick="window.print()"><i class="fas fa-print me-1"></i>Print</button><button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('passPreview').style.display='none'">Close preview</button></div>
 </div>
 
@@ -510,6 +523,12 @@ document.addEventListener('DOMContentLoaded', function () {
             for (var index = 0; index < 6; index += 1) blankRow.appendChild(document.createElement('td'));
             tbody.appendChild(blankRow);
         }
+        var existingCopy = document.querySelector('.pass-print-copy--duplicate');
+        if (existingCopy) existingCopy.remove();
+        var duplicate = document.querySelector('.pass-print-copy').cloneNode(true);
+        duplicate.classList.add('pass-print-copy--duplicate');
+        duplicate.querySelectorAll('[id]').forEach(function (element) { element.removeAttribute('id'); });
+        document.querySelector('.pass-print-copy').after(duplicate);
         document.getElementById('passPreview').style.display = 'block';
         window.print();
     });
