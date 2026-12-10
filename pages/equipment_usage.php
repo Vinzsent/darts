@@ -8,6 +8,15 @@ function equipment_usage_h($value)
     return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
 }
 
+function equipment_usage_page_url($page, $search)
+{
+    $params = ['page' => (int)$page];
+    if ($search !== '') {
+        $params['search'] = $search;
+    }
+    return 'equipment_usage.php?' . http_build_query($params);
+}
+
 $success_message = $_SESSION['equipment_usage_success'] ?? '';
 $error_message = $_SESSION['equipment_usage_error'] ?? '';
 unset($_SESSION['equipment_usage_success'], $_SESSION['equipment_usage_error']);
@@ -94,44 +103,107 @@ if (count($form_items) < 6) {
 }
 
 $search = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
+$page_value = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+$current_page = $page_value && $page_value > 0 ? $page_value : 1;
+$reports_per_page = 5;
+$total_reports = 0;
 $reports = [];
+$reports_query_ready = true;
+
 if ($search !== '') {
     $stmt = $conn->prepare(
-        'SELECT usage_id, borrower_name, department, purpose, date_filed, borrowed_at, returned_at
+        'SELECT COUNT(*) AS total
          FROM equipment_usage_reports
-         WHERE borrower_name LIKE ? OR department LIKE ? OR purpose LIKE ?
-         ORDER BY usage_id DESC'
+         WHERE borrower_name LIKE ? OR department LIKE ? OR purpose LIKE ?'
     );
-    if ($stmt) {
+    if (!$stmt) {
+        error_log('Unable to prepare equipment usage report count: ' . $conn->error);
+        $load_error = 'Equipment usage reports could not be loaded.';
+        $reports_query_ready = false;
+    } else {
         $search_pattern = '%' . $search . '%';
         $stmt->bind_param('sss', $search_pattern, $search_pattern, $search_pattern);
-        if ($stmt->execute()) {
-            $result = $stmt->get_result();
-            while ($result && ($row = $result->fetch_assoc())) {
-                $reports[] = $row;
-            }
-        } else {
-            error_log('Unable to search equipment usage reports: ' . $stmt->error);
+        if (!$stmt->execute()) {
+            error_log('Unable to count equipment usage reports: ' . $stmt->error);
             $load_error = 'Equipment usage reports could not be loaded.';
+            $reports_query_ready = false;
+        } else {
+            $result = $stmt->get_result();
+            if ($result) {
+                $row = $result->fetch_assoc();
+                $total_reports = (int)($row['total'] ?? 0);
+            }
         }
         $stmt->close();
-    } else {
-        error_log('Unable to prepare equipment usage report search: ' . $conn->error);
-        $load_error = 'Equipment usage reports could not be loaded.';
     }
 } else {
-    $result = $conn->query(
-        'SELECT usage_id, borrower_name, department, purpose, date_filed, borrowed_at, returned_at
-         FROM equipment_usage_reports ORDER BY usage_id DESC'
-    );
+    $result = $conn->query('SELECT COUNT(*) AS total FROM equipment_usage_reports');
     if ($result) {
-        while ($row = $result->fetch_assoc()) {
-            $reports[] = $row;
-        }
+        $row = $result->fetch_assoc();
+        $total_reports = (int)($row['total'] ?? 0);
         $result->free();
     } else {
-        error_log('Unable to load equipment usage reports: ' . $conn->error);
+        error_log('Unable to count equipment usage reports: ' . $conn->error);
         $load_error = 'Equipment usage reports could not be loaded.';
+        $reports_query_ready = false;
+    }
+}
+
+$total_pages = max(1, (int)ceil($total_reports / $reports_per_page));
+$current_page = min($current_page, $total_pages);
+$reports_offset = ($current_page - 1) * $reports_per_page;
+$pagination_start = max(1, $current_page - 2);
+$pagination_end = min($total_pages, $current_page + 2);
+
+if ($reports_query_ready) {
+    if ($search !== '') {
+        $stmt = $conn->prepare(
+            'SELECT usage_id, borrower_name, department, purpose, date_filed, borrowed_at, returned_at
+             FROM equipment_usage_reports
+             WHERE borrower_name LIKE ? OR department LIKE ? OR purpose LIKE ?
+             ORDER BY usage_id DESC
+             LIMIT ? OFFSET ?'
+        );
+        if (!$stmt) {
+            error_log('Unable to prepare equipment usage report search: ' . $conn->error);
+            $load_error = 'Equipment usage reports could not be loaded.';
+        } else {
+            $search_pattern = '%' . $search . '%';
+            $stmt->bind_param('sssii', $search_pattern, $search_pattern, $search_pattern, $reports_per_page, $reports_offset);
+            if (!$stmt->execute()) {
+                error_log('Unable to search equipment usage reports: ' . $stmt->error);
+                $load_error = 'Equipment usage reports could not be loaded.';
+            } else {
+                $result = $stmt->get_result();
+                while ($result && ($row = $result->fetch_assoc())) {
+                    $reports[] = $row;
+                }
+            }
+            $stmt->close();
+        }
+    } else {
+        $stmt = $conn->prepare(
+            'SELECT usage_id, borrower_name, department, purpose, date_filed, borrowed_at, returned_at
+             FROM equipment_usage_reports
+             ORDER BY usage_id DESC
+             LIMIT ? OFFSET ?'
+        );
+        if (!$stmt) {
+            error_log('Unable to prepare equipment usage report list: ' . $conn->error);
+            $load_error = 'Equipment usage reports could not be loaded.';
+        } else {
+            $stmt->bind_param('ii', $reports_per_page, $reports_offset);
+            if (!$stmt->execute()) {
+                error_log('Unable to load equipment usage reports: ' . $stmt->error);
+                $load_error = 'Equipment usage reports could not be loaded.';
+            } else {
+                $result = $stmt->get_result();
+                while ($result && ($row = $result->fetch_assoc())) {
+                    $reports[] = $row;
+                }
+            }
+            $stmt->close();
+        }
     }
 }
 
@@ -374,6 +446,22 @@ include '../includes/sidebar.php';
         color: #718078;
         text-align: center;
     }
+    .usage-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 12px 16px;
+        border-top: 1px solid #edf0ee;
+    }
+    .usage-pagination-summary {
+        color: #718078;
+        font-size: 12px;
+    }
+    .usage-pagination .pagination {
+        margin: 0;
+    }
     @media (max-width: 1150px) {
         .usage-layout {
             grid-template-columns: 1fr;
@@ -529,7 +617,7 @@ include '../includes/sidebar.php';
 
         <section class="usage-card" aria-label="Equipment usage reports">
             <div class="usage-card-heading">
-                <h2>Usage reports <span class="text-secondary fw-normal">(<?= count($reports) ?>)</span></h2>
+                <h2>Usage reports <span class="text-secondary fw-normal">(<?= $total_reports ?>)</span></h2>
                 <form class="usage-record-search" method="get" action="equipment_usage.php">
                     <input type="search" name="search" aria-label="Search reports" placeholder="Borrower, department..." value="<?= equipment_usage_h($search) ?>">
                     <button class="btn btn-success btn-sm" type="submit">Search</button>
@@ -602,6 +690,56 @@ include '../includes/sidebar.php';
                     </table>
                 <?php endif; ?>
             </div>
+            <?php if ($total_reports > 0 && $reports): ?>
+                <nav class="usage-pagination" aria-label="Usage reports pagination">
+                    <span class="usage-pagination-summary">
+                        Showing <?= $reports_offset + 1 ?>&ndash;<?= $reports_offset + count($reports) ?> of <?= $total_reports ?> reports
+                    </span>
+                    <?php if ($total_pages > 1): ?>
+                        <ul class="pagination pagination-sm">
+                            <li class="page-item <?= $current_page <= 1 ? 'disabled' : '' ?>">
+                                <?php if ($current_page <= 1): ?>
+                                    <span class="page-link">Previous</span>
+                                <?php else: ?>
+                                    <a class="page-link" href="<?= equipment_usage_h(equipment_usage_page_url($current_page - 1, $search)) ?>">Previous</a>
+                                <?php endif; ?>
+                            </li>
+                            <?php if ($pagination_start > 1): ?>
+                                <li class="page-item">
+                                    <a class="page-link" href="<?= equipment_usage_h(equipment_usage_page_url(1, $search)) ?>">1</a>
+                                </li>
+                                <?php if ($pagination_start > 2): ?>
+                                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                            <?php for ($page_number = $pagination_start; $page_number <= $pagination_end; $page_number++): ?>
+                                <li class="page-item <?= $page_number === $current_page ? 'active' : '' ?>">
+                                    <?php if ($page_number === $current_page): ?>
+                                        <span class="page-link" aria-current="page"><?= $page_number ?></span>
+                                    <?php else: ?>
+                                        <a class="page-link" href="<?= equipment_usage_h(equipment_usage_page_url($page_number, $search)) ?>"><?= $page_number ?></a>
+                                    <?php endif; ?>
+                                </li>
+                            <?php endfor; ?>
+                            <?php if ($pagination_end < $total_pages): ?>
+                                <?php if ($pagination_end < $total_pages - 1): ?>
+                                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                <?php endif; ?>
+                                <li class="page-item">
+                                    <a class="page-link" href="<?= equipment_usage_h(equipment_usage_page_url($total_pages, $search)) ?>"><?= $total_pages ?></a>
+                                </li>
+                            <?php endif; ?>
+                            <li class="page-item <?= $current_page >= $total_pages ? 'disabled' : '' ?>">
+                                <?php if ($current_page >= $total_pages): ?>
+                                    <span class="page-link">Next</span>
+                                <?php else: ?>
+                                    <a class="page-link" href="<?= equipment_usage_h(equipment_usage_page_url($current_page + 1, $search)) ?>">Next</a>
+                                <?php endif; ?>
+                            </li>
+                        </ul>
+                    <?php endif; ?>
+                </nav>
+            <?php endif; ?>
         </section>
     </div>
 </main>
