@@ -103,24 +103,31 @@ $print_rows = max(6, count($items));
         .title{margin:5px 0 2px;text-align:center;font-size:17px;font-weight:700}
         .intro{text-align:center;font-size:11px;line-height:1.4}
         .note{margin:3px 0;font-size:11px}
-        .authline{display:flex;align-items:flex-end;gap:6px;font-size:12px}
-        .underline{display:inline-block;min-width:190px;height:15px;border-bottom:1px solid #111;text-align:center}
-        .role{display:block;text-align:center;font-weight:700;font-style:italic}
+        .authline{display:flex;align-items:flex-end;gap:6px;margin-bottom:14px;font-size:12px}
+        .auth-field{position:relative;display:inline-block;flex:0 0 190px;height:15px}
+        .underline{display:block;width:100%;height:15px;border-bottom:1px solid #111;text-align:center}
+        .role{position:absolute;top:100%;left:0;width:100%;line-height:14px;text-align:center;font-weight:700;font-style:italic}
         table{width:100%;margin-top:5px;border-collapse:collapse;table-layout:fixed;font-size:11px}
         th,td{border:1px solid #111;padding:3px 5px;text-align:center;overflow-wrap:anywhere}
-        th{font-weight:700} td{height:30px}
+        th{font-weight:700} td{box-sizing:border-box;height:30px}
         .signatures{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.35fr;gap:10px;margin-top:7px;text-align:center;font-size:11px}
         .sign-title{height:15px;font-weight:700;font-style:italic}
         .sign-line{height:18px;border-bottom:1px solid #111}
         .sign-role{padding-top:2px}
+        .document-duplicate{display:none}
+        .cutline{display:none}
         @media(max-width:700px){.document{padding:12px;overflow-x:auto}.head{grid-template-columns:60px 1fr 90px}.logo{width:56px;height:56px}.school{font-size:18px}.office{font-size:13px}.address{font-size:10px}.banner{font-size:8px}.authline{flex-wrap:wrap}.underline{min-width:100px}}
         @media print{
-            @page{size:13in 8.5in;margin:.28in}
-            body{background:#fff}
+            @page{size:8.5in 13in;margin:.28in}
+            body{margin:0;background:#fff}
             .print-actions{display:none}
-            .document{max-width:none;margin:0;padding:0}
-            tr{break-inside:avoid}
-            .banner{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+            .print-layout{position:relative;display:flex;height:100vh;flex-direction:column;justify-content:space-between}
+            .document{max-width:none;flex:0 0 auto;margin:0;padding:0}
+            .document-duplicate{display:block;margin:0}
+            .cutline{display:block;position:absolute;top:50%;left:0;width:100%;height:0;border-top:1px dashed #666;text-align:center;line-height:0}
+            .cutline:after{content:"CUT HERE";position:relative;top:-.55em;padding:0 8px;background:#fff;color:#555;font-size:9px;line-height:1}
+            .document,tr{break-inside:avoid;page-break-inside:avoid}
+            *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
         }
     </style>
 </head>
@@ -129,7 +136,9 @@ $print_rows = max(6, count($items));
         <a class="btn btn-outline-secondary" href="property_pass.php">Back to Property Pass</a>
         <button class="btn btn-success" type="button" onclick="window.print()">Print</button>
     </div>
-    <main class="document">
+    <div class="print-layout">
+    <?php for ($copy = 0; $copy < 2; $copy++): ?>
+    <main class="document<?= $copy === 1 ? ' document-duplicate' : '' ?>">
         <div class="head">
             <img class="logo" src="<?= property_pass_print_h($school_logo) ?>" alt="College seal">
             <div>
@@ -148,10 +157,12 @@ $print_rows = max(6, count($items));
         <div class="intro">(This form is being used to authorize the borrower to take out an item outside the campus.<br>Present this form to the Security Guard upon exit.)</div>
         <p class="note"><strong style="color:#d00">NOTE:</strong> Lost/Damage item/materials should be replaced immediately based on computation by Purchasing Officer and Finance Officer.</p>
         <div class="authline">
-            <span>This will authorize</span><span class="underline"><?= property_pass_print_h($pass['borrower_name']) ?></span><span>of the</span>
-            <span class="underline"><?= property_pass_print_h($pass['department_unit']) ?></span><span>to take out</span>
+            <span>This will authorize</span>
+            <span class="auth-field"><span class="underline"><?= property_pass_print_h($pass['borrower_name']) ?></span><span class="role">(Borrower)</span></span>
+            <span>of the</span>
+            <span class="auth-field"><span class="underline"><?= property_pass_print_h($pass['department_unit']) ?></span><span class="role">(Department/Unit)</span></span>
+            <span>to take out</span>
         </div>
-        <div class="role" style="margin-left:190px">(Borrower)</div>
         <div>the following items:</div>
         <table>
             <thead><tr><th style="width:16%">Item</th><th style="width:9%">Quantity</th><th style="width:25%">Specific Description</th><th style="width:19%">Reason for Release</th><th style="width:15%">Date of Return</th><th style="width:16%">Remarks</th></tr></thead>
@@ -176,5 +187,8 @@ $print_rows = max(6, count($items));
             <div><div class="sign-title">Approved by:</div><div class="sign-line"></div><div class="sign-role">VP for Finance and Administration</div></div>
         </div>
     </main>
+    <?php endfor; ?>
+    <div class="cutline" aria-hidden="true"></div>
+    </div>
 </body>
 </html>
