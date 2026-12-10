@@ -97,6 +97,12 @@ $current_page = basename($_SERVER['PHP_SELF']);
             <span class="font-medium">Property Issuance</span>
         </a>
 
+        <a href="property_pass.php"
+           class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?= in_array($current_page, ['property_pass.php', 'property_pass_print.php'], true) ? 'bg-yellow-400 text-[#073b1d] shadow-lg' : 'hover:bg-white/10' ?>">
+            <i class="fas fa-file-signature w-6 <?= in_array($current_page, ['property_pass.php', 'property_pass_print.php'], true) ? 'text-[#073b1d]' : 'text-white/70 group-hover:text-white' ?>"></i>
+            <span class="font-medium">Property Pass</span>
+        </a>
+
         <!-- Transfer Request -->
         <a href="equipment_transfer_request.php" 
            class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?= ($current_page == 'equipment_transfer_request.php') ? 'bg-yellow-400 text-[#073b1d] shadow-lg' : 'hover:bg-white/10' ?>">
