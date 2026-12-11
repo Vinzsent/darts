@@ -126,6 +126,7 @@ function getCourseLogoPath($course_name, $course_id)
 
     <!-- Custom CSS -->
     <link rel="stylesheet" href="../assets/css/dark-mode.css">
+    <link rel="stylesheet" href="../assets/css/tailwind.min.css">
 
     <style>
         :root {
@@ -148,87 +149,114 @@ function getCourseLogoPath($course_name, $course_id)
             padding: 0;
         }
 
-        /* Sidebar Styles */
-        .sidebar {
-            position: fixed;
-            left: 0;
-            top: 0;
-            height: 100vh;
-            width: 240px;
-            background: linear-gradient(135deg, var(--primary-green) 0%, var(--dark-green) 100%);
-            color: var(--text-white);
-            z-index: 1000;
-            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
-        }
-
-        .sidebar-header {
-            padding: 20px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        .sidebar-header h3 {
-            margin: 0;
-            font-weight: 700;
-            font-size: 1.5rem;
-            color: var(--text-white);
-        }
-
-        .welcome-text {
-            font-size: 0.9rem;
-            opacity: 0.9;
-            margin-top: 5px;
-        }
-
-        .sidebar-nav {
-            padding: 20px 0;
-        }
-
-        .nav-item {
-            padding: 0;
-            margin: 0;
-        }
-
-        .nav-link {
-            display: flex;
-            align-items: center;
-            padding: 8px 15px;
-            color: var(--text-white);
-            text-decoration: none;
-            transition: all 0.3s ease;
-            border-left: 4px solid transparent;
-            font-size: 0.85rem;
-        }
-
-        .nav-link:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-            color: var(--text-white);
-            border-left-color: var(--accent-orange);
-        }
-
-        .nav-link.active {
-            background-color: rgba(255, 255, 255, 0.15);
-            border-left-color: var(--accent-orange);
-            font-weight: 600;
-        }
-
-        .nav-link i {
-            margin-right: 12px;
-            width: 20px;
-            text-align: center;
-        }
-
-        .nav-link.logout {
-            color: var(--accent-red);
-            margin-top: 20px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
         /* Main Content */
         .main-content {
             margin-left: 280px;
             padding: 30px;
             min-height: 100vh;
             background-color: var(--bg-light);
+        }
+
+        .mobile-sidebar-toggle {
+            display: none;
+            position: fixed;
+            top: 0.75rem;
+            left: 0.75rem;
+            z-index: 1030;
+            width: 2.75rem;
+            height: 2.75rem;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 0.6rem;
+            background: #073b1d;
+            color: #fff;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+        }
+
+        .mobile-sidebar-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 1040;
+            background: rgba(0, 0, 0, 0.65);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .mobile-sidebar-backdrop.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .mobile-sidebar-drawer {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1050;
+            width: 280px;
+            max-width: 85vw;
+            flex-direction: column;
+            background: #073b1d;
+            box-shadow: 6px 0 25px rgba(0, 0, 0, 0.45);
+            transform: translateX(-100%);
+            visibility: hidden;
+            transition: transform 0.3s ease, visibility 0.3s ease;
+        }
+
+        .mobile-sidebar-drawer.open {
+            transform: translateX(0);
+            visibility: visible;
+        }
+
+        .mobile-sidebar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            background: #052c16;
+        }
+
+        .mobile-sidebar-title {
+            color: #fff;
+            font-weight: 700;
+            font-size: 1.2rem;
+        }
+
+        .mobile-sidebar-close {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.2rem;
+            height: 2.2rem;
+            border: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .mobile-sidebar-body {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 0.75rem;
+        }
+
+        .mobile-sidebar-drawer a {
+            color: rgba(255, 255, 255, 0.85) !important;
+            text-decoration: none !important;
+        }
+
+        .mobile-sidebar-drawer a:hover,
+        .mobile-sidebar-drawer a:focus {
+            color: #fff !important;
+            background-color: rgba(255, 255, 255, 0.1) !important;
+        }
+
+        .mobile-sidebar-drawer a.bg-yellow-400 {
+            color: #073b1d !important;
+            background-color: #facc15 !important;
         }
 
         .content-header {
@@ -467,20 +495,26 @@ function getCourseLogoPath($course_name, $course_id)
         }
 
         /* Responsive */
-        @media (max-width: 768px) {
-            .sidebar {
-                transform: translateX(-100%);
-                transition: transform 0.3s ease;
-            }
-
-            .sidebar.show {
-                transform: translateX(0);
-            }
-
+        @media (max-width: 991.98px) {
             .main-content {
                 margin-left: 0;
+                padding: 5rem 1rem 1rem;
             }
 
+            .sidebar {
+                display: none !important;
+            }
+
+            .mobile-sidebar-toggle {
+                display: flex !important;
+            }
+
+            .mobile-sidebar-drawer {
+                display: flex !important;
+            }
+        }
+
+        @media (max-width: 768px) {
             .budget-overview {
                 flex-direction: column;
                 text-align: center;
@@ -819,21 +853,6 @@ function getCourseLogoPath($course_name, $course_id)
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
-        // Mobile sidebar toggle
-        function toggleSidebar() {
-            document.querySelector('.sidebar').classList.toggle('show');
-        }
-
-        // Add mobile menu button if needed
-        if (window.innerWidth <= 768) {
-            const mobileBtn = document.createElement('button');
-            mobileBtn.className = 'btn btn-primary mobile-menu-btn';
-            mobileBtn.innerHTML = '<i class="fas fa-bars"></i>';
-            mobileBtn.style.cssText = 'position: fixed; top: 20px; left: 20px; z-index: 1001;';
-            mobileBtn.onclick = toggleSidebar;
-            document.body.appendChild(mobileBtn);
-        }
-
         // Animate budget circles on page load
         document.addEventListener('DOMContentLoaded', function() {
             const circles = document.querySelectorAll('.budget-circle');
