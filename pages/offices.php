@@ -292,7 +292,7 @@ endif;
     </style>
 
     <!-- Sidebar -->
-    <?php include '../sidebar/admin.php'; ?>
+    <?php include '../includes/sidebar.php'; ?>
 
     <!-- Main Content -->
     <div class="main-content">
