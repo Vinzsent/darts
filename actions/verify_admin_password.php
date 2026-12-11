@@ -5,19 +5,22 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/db.php';
 
+$redirect_to_verification = function ($message) {
+    $_SESSION['error'] = $message;
+    header("Location: ../dashboard.php?verify_user_accounts=1");
+    exit;
+};
+
 // Only Admin / Superadmin accounts may verify for user management
 $raw_role = $_SESSION['user_type'] ?? ($_SESSION['user']['user_type'] ?? '');
-$role = str_replace([' ', '-'], '', strtolower($raw_role));
-if (!in_array($role, ['admin', 'superadmin'], true)) {
-    $_SESSION['error'] = 'Access denied. Only administrators can verify this password.';
-    header("Location: ../dashboard.php");
-    exit;
+$role = str_replace([' ', '-'], '', strtolower(trim($raw_role)));
+if (!in_array($role, ['admin', 'administrator', 'superadmin'], true)) {
+    $redirect_to_verification('Access denied. Only administrators can verify this password.');
 }
 
 // No password submitted - redirect back
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_POST['admin_password'])) {
-    header("Location: ../dashboard.php");
-    exit;
+    $redirect_to_verification('Please enter your administrator password to continue.');
 }
 
 // CSRF check (token is rendered inside the dashboard password prompt)
@@ -29,9 +32,7 @@ if (empty($_SESSION['csrf_token'])) {
 $sent_token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
 if (!is_string($sent_token) || $sent_token === '' ||
     !hash_equals($_SESSION['csrf_token'], $sent_token)) {
-    $_SESSION['error'] = 'Security validation failed. Please try again.';
-    header("Location: ../dashboard.php");
-    exit;
+    $redirect_to_verification('Security validation failed. Please try again.');
 }
 
 // Verify the submitted password against the LOGGED-IN ADMIN'S real password
@@ -45,25 +46,29 @@ if ($user_id > 0 && $entered_password !== '') {
     $stmt = $conn->prepare("SELECT password FROM `user` WHERE id = ? LIMIT 1");
     if ($stmt) {
         $stmt->bind_param('i', $user_id);
-        $stmt->execute();
-        $row = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        if ($row && !empty($row['password'])) {
-            $ok = password_verify($entered_password, $row['password']);
+        if ($stmt->execute()) {
+            $row = $stmt->get_result()->fetch_assoc();
+            if ($row && !empty($row['password'])) {
+                $ok = password_verify($entered_password, $row['password']);
+            }
+        } else {
+            error_log('Admin password verification query failed: ' . $stmt->error);
         }
+        $stmt->close();
+    } else {
+        error_log('Could not prepare admin password verification query: ' . $conn->error);
     }
 }
 
 // Small random delay on failure to slow brute-force attempts
 if (!$ok) {
     usleep(random_int(200000, 500000));
-    $_SESSION['error'] = 'Incorrect admin password. Access denied.';
-    header("Location: ../dashboard.php");
-    exit;
+    $redirect_to_verification('Password verification failed. Use the password for the administrator account you are signed in with.');
 }
 
 // Set admin session flag and continue to the settings page
 $_SESSION['admin_verified'] = true;
 $_SESSION['admin_verified_time'] = time();
+session_write_close();
 header("Location: ../pages/users.php");
 exit;
