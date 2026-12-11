@@ -51,26 +51,29 @@ include __DIR__ . '/mobile_sidebar.php';
         var nav = document.querySelector('.sidebar nav');
         if (!nav) return;
 
-        // 1. Restore saved scroll position (sidebar stays where the user left it)
-        var saved = parseInt(sessionStorage.getItem('sidebarNavScroll') || '0', 10);
-
-        // 2. Keep the active/highlighted link visible (bottom links too)
+        var savedPosition = sessionStorage.getItem('sidebarNavScroll');
+        var saved = parseInt(savedPosition || '0', 10);
         var active = nav.querySelector('.bg-yellow-400');
-        if (active) {
-            // Center inside the nav container only — never scrolls the page
-            // (rect-based, so it works regardless of offsetParent/positioning)
+
+        if (savedPosition !== null && !isNaN(saved)) {
+            nav.scrollTop = saved;
+        } else if (active) {
             var navRect = nav.getBoundingClientRect();
             var linkRect = active.getBoundingClientRect();
-            var delta = linkRect.top - navRect.top - (nav.clientHeight / 2) + (linkRect.height / 2);
-            nav.scrollTop = Math.max(0, nav.scrollTop + delta);
-        } else if (saved > 0) {
-            nav.scrollTop = saved;
+            if (linkRect.top < navRect.top) {
+                nav.scrollTop -= navRect.top - linkRect.top;
+            } else if (linkRect.bottom > navRect.bottom) {
+                nav.scrollTop += linkRect.bottom - navRect.bottom;
+            }
         }
 
-        // 3. Save position on manual scroll
-        nav.addEventListener('scroll', function () {
+        function saveSidebarScroll() {
             sessionStorage.setItem('sidebarNavScroll', String(nav.scrollTop));
-        });
+        }
+
+        nav.addEventListener('scroll', saveSidebarScroll);
+        nav.addEventListener('click', saveSidebarScroll);
+        window.addEventListener('pagehide', saveSidebarScroll);
     });
 })();
 </script>
