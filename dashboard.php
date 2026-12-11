@@ -13,6 +13,12 @@ if (empty($_SESSION['csrf_token'])) {
 // Get user type from session and normalize it (remove spaces and hyphens, convert to lowercase)
 $raw_user_type = $_SESSION['user_type'] ?? $_SESSION['user']['user_type'] ?? '';
 $user_type = str_replace([' ', '-'], '', strtolower($raw_user_type));
+$verify_user_accounts = isset($_GET['verify_user_accounts']) && $_GET['verify_user_accounts'] === '1';
+$user_accounts_error = '';
+if ($verify_user_accounts && isset($_SESSION['error'])) {
+    $user_accounts_error = (string) $_SESSION['error'];
+    unset($_SESSION['error']);
+}
 
 // Purchasing Officer/Staff stats
 $po_stats = [];
@@ -1110,6 +1116,70 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
         <a href="pages/property_inventory.php" class="card-button">Access</a>
       </div>
 
+      <!-- Property Custodian Quick Access Cards -->
+      <div class="menu-card card-info">
+        <div class="card-icon">
+          <i class="fas fa-door-open"></i>
+        </div>
+        <h3 class="card-title">Rooms Inventory</h3>
+        <p class="card-description">View and manage property inventory by room.</p>
+        <a href="pages/rooms_inventory.php" class="card-button">Access</a>
+      </div>
+
+      <div class="menu-card card-warning">
+        <div class="card-icon">
+          <i class="fas fa-file-alt"></i>
+        </div>
+        <h3 class="card-title">Property Requests</h3>
+        <p class="card-description">Review and manage property requests.</p>
+        <a href="pages/property_request.php" class="card-button">Access</a>
+      </div>
+
+      <div class="menu-card card-primary">
+        <div class="card-icon">
+          <i class="fas fa-file-signature"></i>
+        </div>
+        <h3 class="card-title">Property Pass</h3>
+        <p class="card-description">Create and manage property passes for items leaving campus.</p>
+        <a href="pages/property_pass.php" class="card-button">Access</a>
+      </div>
+
+      <div class="menu-card card-info">
+        <div class="card-icon">
+          <i class="fas fa-clipboard-list"></i>
+        </div>
+        <h3 class="card-title">Other Property Logs</h3>
+        <p class="card-description">View and maintain logs for other property records.</p>
+        <a href="pages/other_property_logs.php" class="card-button">Access</a>
+      </div>
+
+      <div class="menu-card card-warning">
+        <div class="card-icon">
+          <i class="fas fa-exchange-alt"></i>
+        </div>
+        <h3 class="card-title">Transfer Request</h3>
+        <p class="card-description">Create and review equipment transfer requests.</p>
+        <a href="pages/equipment_transfer_request.php" class="card-button">Access</a>
+      </div>
+
+      <div class="menu-card card-primary">
+        <div class="card-icon">
+          <i class="fas fa-users"></i>
+        </div>
+        <h3 class="card-title">Borrowers</h3>
+        <p class="card-description">Manage borrowers and their property borrowing records.</p>
+        <a href="pages/borrowers.php" class="card-button">Access</a>
+      </div>
+
+      <div class="menu-card card-info">
+        <div class="card-icon">
+          <i class="fas fa-clipboard-check"></i>
+        </div>
+        <h3 class="card-title">Equipment Usage</h3>
+        <p class="card-description">Record and review equipment usage logs.</p>
+        <a href="pages/equipment_usage.php" class="card-button">Access</a>
+      </div>
+
       <!-- Reports Section for Property Custodian -->
       <div class="menu-card card-dark">
         <div class="card-icon">
@@ -1620,8 +1690,11 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
         <i class="fas fa-lock" style="font-size: 2rem;"></i>
       </div>
       <h4>Admin Access Required</h4>
-      <p class="text-muted">Please enter the admin password to access system settings</p>
+      <p class="text-muted"><?= $verify_user_accounts ? 'Please enter the admin password to access User Accounts.' : 'Please enter the admin password to access system settings.' ?></p>
     </div>
+    <?php if ($user_accounts_error !== ''): ?>
+      <div class="alert alert-danger" role="alert"><?= htmlspecialchars($user_accounts_error, ENT_QUOTES, 'UTF-8') ?></div>
+    <?php endif; ?>
     <form id="passwordForm" method="POST" action="actions/verify_admin_password.php">
       <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
       <div class="mb-4">
@@ -1630,7 +1703,7 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
       </div>
       <div class="d-flex justify-content-between">
         <button type="button" class="btn btn-secondary" onclick="hidePasswordModal()">Cancel</button>
-        <button type="submit" class="btn btn-primary-custom text-white">Access Settings</button>
+        <button type="submit" class="btn btn-primary-custom text-white"><?= $verify_user_accounts ? 'Access User Accounts' : 'Access Settings' ?></button>
       </div>
     </form>
   </div>
@@ -1722,6 +1795,10 @@ if (in_array($user_type, ['purchasingofficer', 'purchasingstaff', 'purcashingsta
     document.getElementById('passwordModal').style.display = 'block';
     document.body.style.overflow = 'hidden';
   }
+
+  <?php if ($verify_user_accounts && in_array($user_type, ['admin', 'administrator', 'superadmin'], true)): ?>
+    showPasswordModal();
+  <?php endif; ?>
 
   function hidePasswordModal() {
     document.getElementById('passwordModal').style.display = 'none';
