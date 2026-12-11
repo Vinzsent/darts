@@ -50,8 +50,8 @@ include '../includes/auth.php';
 
 // Check if admin is verified (password was entered correctly)
 if (!isset($_SESSION['admin_verified']) || $_SESSION['admin_verified'] !== true) {
-    $_SESSION['error'] = 'Admin access required. Please enter the admin password.';
-    header("Location: ../dashboard.php");
+    $_SESSION['error'] = 'Administrator verification did not complete. Please try again.';
+    header("Location: ../dashboard.php?verify_user_accounts=1");
     exit;
 }
 
@@ -59,8 +59,8 @@ if (!isset($_SESSION['admin_verified']) || $_SESSION['admin_verified'] !== true)
 if (isset($_SESSION['admin_verified_time']) && (time() - $_SESSION['admin_verified_time']) > 1800) {
     unset($_SESSION['admin_verified']);
     unset($_SESSION['admin_verified_time']);
-    $_SESSION['error'] = 'Admin session expired. Please re-enter the password.';
-    header("Location: ../dashboard.php");
+    $_SESSION['error'] = 'Admin verification expired. Please enter your password again.';
+    header("Location: ../dashboard.php?verify_user_accounts=1");
     exit;
 }
 
