@@ -100,7 +100,9 @@ $unread_count = $unread_stmt->get_result()->fetch_assoc()['unread'];
 ?>
 
 <?php include('../includes/navbar.php'); ?>
+<?php include '../includes/sidebar.php'; ?>
 
+<main class="notifications-main-content">
 <div class="container" style="margin-top: 80px; padding-bottom: 2rem;">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
@@ -335,6 +337,7 @@ $unread_count = $unread_stmt->get_result()->fetch_assoc()['unread'];
         </div>
     </div>
 </div>
+</main>
 
 <!-- Notification Detail Modal -->
 <div class="modal fade" id="notificationModal" tabindex="-1" aria-labelledby="notificationModalLabel" aria-hidden="true">
@@ -357,6 +360,16 @@ $unread_count = $unread_stmt->get_result()->fetch_assoc()['unread'];
 </div>
 
 <style>
+.notifications-main-content {
+    margin-left: 280px;
+}
+
+@media (max-width: 991.98px) {
+    .notifications-main-content {
+        margin-left: 0;
+    }
+}
+
 .card {
     border: none;
     box-shadow: 0 2px 8px rgba(0,0,0,0.08);
