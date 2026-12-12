@@ -8,6 +8,7 @@
 </style>
 
 <form method="POST" action="../actions/add_room.php" class="add-room-form" id="addRoomForm">
+  <input type="hidden" name="campus" value="<?= htmlspecialchars($roomCampus, ENT_QUOTES) ?>">
   <!-- Room Information Section -->
   <div class="form-section mb-4">
     <h6 class="section-title header-text">
