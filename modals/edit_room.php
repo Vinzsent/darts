@@ -1,5 +1,6 @@
 <form method="POST" action="../actions/edit_room.php" class="edit-room-form" id="editRoomForm">
   <input type="hidden" name="room_id" id="edit_room_id" value="">
+  <input type="hidden" name="campus" value="<?= htmlspecialchars($roomCampus, ENT_QUOTES) ?>">
   
   <!-- Room Information Section -->
   <div class="form-section mb-4">
