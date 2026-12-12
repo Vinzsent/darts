@@ -42,12 +42,27 @@ $current_page = basename($_SERVER['PHP_SELF']);
             <span class="font-medium">Property Inventory</span>
         </a>
 
-        <!-- Rooms Inventory -->
-        <a href="rooms_inventory.php" 
-           class="flex items-center px-4 py-3 rounded-xl transition-all duration-200 group <?= ($current_page == 'rooms_inventory.php') ? 'bg-yellow-400 text-[#073b1d] shadow-lg' : 'hover:bg-white/10' ?>">
-            <i class="fas fa-door-open w-6 <?= ($current_page == 'rooms_inventory.php') ? 'text-[#073b1d]' : 'text-white/70 group-hover:text-white' ?>"></i>
-            <span class="font-medium">Rooms Inventory</span>
-        </a>
+        <!-- Rooms Inventory Dropdown -->
+        <?php $roomInventoryPages = ['rooms_inventory.php', 'rooms_inventory_bed.php']; ?>
+        <div class="relative">
+            <details class="group" <?= in_array($current_page, $roomInventoryPages, true) ? 'open' : '' ?>>
+                <summary class="flex items-center justify-between px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 list-none hover:bg-white/10 <?= in_array($current_page, $roomInventoryPages, true) ? 'bg-yellow-400/10' : '' ?>">
+                    <div class="flex items-center">
+                        <i class="fas fa-door-open w-6 <?= in_array($current_page, $roomInventoryPages, true) ? 'text-yellow-400' : 'text-white/70 group-hover:text-white' ?>"></i>
+                        <span class="font-medium">Rooms Inventory</span>
+                    </div>
+                    <i class="fas fa-chevron-down text-[10px] transition-transform duration-300 group-open:rotate-180"></i>
+                </summary>
+                <div class="mt-1 ml-6 pl-4 border-l border-white/10 space-y-1">
+                    <a href="rooms_inventory.php" class="block px-3 py-2 rounded-lg text-sm transition-all <?= $current_page === 'rooms_inventory.php' ? 'bg-yellow-400 text-[#073b1d]' : 'text-white/80 hover:bg-white/10 hover:text-white' ?>">
+                        <i class="fas fa-building w-5"></i> TED Campus
+                    </a>
+                    <a href="rooms_inventory_bed.php" class="block px-3 py-2 rounded-lg text-sm transition-all <?= $current_page === 'rooms_inventory_bed.php' ? 'bg-yellow-400 text-[#073b1d]' : 'text-white/80 hover:bg-white/10 hover:text-white' ?>">
+                        <i class="fas fa-building w-5"></i> BED Campus
+                    </a>
+                </div>
+            </details>
+        </div>
 
         <!-- Aircons -->
         <a href="aircon_list.php" 
