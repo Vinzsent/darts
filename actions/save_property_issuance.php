@@ -39,30 +39,15 @@ if (!$tt || $tt->format('H:i') !== $transfer_time) $errors[] = 'Time is invalid.
 if (!is_array($items) || count($items) === 0) $errors[] = 'At least one item is required.';
 if (is_array($items) && count($items) > 100)  $errors[] = 'Too many item rows (max 100).';
 
-// ── Parse + validate the item rows ─────────────────────────────────────────
-// item_id carries the source table: "property:<id>" or "supply:<id>".
+// ── Parse + validate the manually entered item rows ─────────────────────────
 $parsed = [];
 if (is_array($items)) {
     foreach ($items as $row) {
         $qty = (int)($row['quantity'] ?? 0);
-        $key = trim((string)($row['item_id'] ?? ''));
-        if ($key === '' && $qty <= 0) continue; // empty row
-
-        if (!preg_match('/^(property|supply):(\d+)$/', $key, $m)) {
-            $errors[] = 'Invalid item selection detected.';
-            break;
-        }
-        $src = $m[1];
-        $iid = (int)$m[2];
-
-        // Server-side source enforcement: the dropdown is role-filtered, but a
-        // hand-crafted POST must not issue from the other role's inventory.
-        if ($role === 'propertycustodian' && $src !== 'property') {
-            $errors[] = 'You can only issue items from the property inventory.';
-            break;
-        }
-        if ($role === 'supplyincharge' && $src !== 'supply') {
-            $errors[] = 'You can only issue items from the supply inventory.';
+        $item_name = trim((string)($row['item_name'] ?? ''));
+        if ($item_name === '' && $qty <= 0) continue;
+        if ($item_name === '') {
+            $errors[] = 'An item name is required.';
             break;
         }
         if ($qty < 1) {
@@ -71,8 +56,7 @@ if (is_array($items)) {
         }
 
         $parsed[] = [
-            'src'               => $src,
-            'id'                => $iid,
+            'item_name'         => $item_name,
             'qty'               => $qty,
             'description'       => trim((string)($row['description'] ?? '')),
             'serial_number'     => trim((string)($row['serial_number'] ?? '')),
@@ -91,7 +75,7 @@ if (!empty($errors)) {
 
 $created_by = (int)($_SESSION['user_id'] ?? ($_SESSION['user']['id'] ?? 0));
 
-// ── Save everything atomically: header, stock decrements, movement logs ──
+// ── Save the slip header and manual line items atomically ───────────────────
 $conn->begin_transaction();
 try {
     // 1) Slip header
@@ -103,75 +87,32 @@ try {
     $stmt->close();
     $issuance_id = $conn->insert_id;
 
-    // 2) Reusable per-item statements
-    $selProp = $conn->prepare("SELECT item_name, current_stock FROM property_inventory WHERE inventory_id = ? FOR UPDATE");
-    $updProp = $conn->prepare("UPDATE property_inventory SET current_stock = current_stock - ? WHERE inventory_id = ?");
-    $logProp = $conn->prepare("INSERT INTO property_stock_logs
-        (inventory_id, movement_type, quantity, previous_stock, new_stock, notes, created_by, receiver)
-        VALUES (?, 'OUT', ?, ?, ?, ?, ?, ?)");
-    $selSup  = $conn->prepare("SELECT item_name, current_stock FROM inventory WHERE inventory_id = ? FOR UPDATE");
-    $updSup  = $conn->prepare("UPDATE inventory SET current_stock = current_stock - ? WHERE inventory_id = ?");
-    $logSup  = $conn->prepare("INSERT INTO stock_logs
-        (inventory_id, movement_type, quantity, previous_stock, new_stock, notes, created_by, receiver)
-        VALUES (?, 'OUT', ?, ?, ?, ?, ?, ?)");
+    // 2) Save unlinked manual items; this form does not change inventory stock.
     $insItem = $conn->prepare("INSERT INTO property_issuance_items
         (issuance_id, source, inventory_id, item_name, quantity, description, serial_number, transferring_code, receiving_code)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        VALUES (?, 'manual', NULL, ?, ?, ?, ?, ?, ?)");
 
     foreach ($parsed as $it) {
-        if ($it['src'] === 'property') {
-            $sel = $selProp; $upd = $updProp; $log = $logProp;
-        } else {
-            $sel = $selSup;  $upd = $updSup;  $log = $logSup;
-        }
-
-        // Lock + read the current stock (row-locked until commit)
-        $sid = $it['id'];
-        $sel->bind_param('i', $sid);
-        $sel->execute();
-        $itemRow = $sel->get_result()->fetch_assoc();
-        if (!$itemRow) throw new Exception("Item no longer exists ({$it['src']} #{$sid}).");
-
-        $previous = (int)$itemRow['current_stock'];
-        if ($previous < $it['qty']) {
-            throw new Exception("Insufficient stock for '{$itemRow['item_name']}'. Available: {$previous}, requested: {$it['qty']}.");
-        }
-        $new = $previous - $it['qty'];
-
-        // Decrement
-        $upd->bind_param('ii', $it['qty'], $sid);
-        $upd->execute();
-
-        // Movement log
-        $notes = "Issued via slip #{$issuance_id} to {$receiving_dept}";
-        if ($reason_transfer !== '') $notes .= " — {$reason_transfer}";
-        $log->bind_param('iiiisis', $sid, $it['qty'], $previous, $new, $notes, $created_by, $receiving_dept);
-        $log->execute();
-
-        // Slip line item (item_name snapshotted from the DB row)
-        $iname = (string)$itemRow['item_name'];
-        $src   = $it['src'];
-        $qty   = $it['qty'];
-        $desc  = $it['description'];
-        $ser   = $it['serial_number'];
+        $item_name = $it['item_name'];
+        $qty = $it['qty'];
+        $desc = $it['description'];
+        $ser = $it['serial_number'];
         $tcode = $it['transferring_code'];
         $rcode = $it['receiving_code'];
-        $insItem->bind_param('isisissss', $issuance_id, $src, $sid, $iname, $qty, $desc, $ser, $tcode, $rcode);
+        $insItem->bind_param('isissss', $issuance_id, $item_name, $qty, $desc, $ser, $tcode, $rcode);
         $insItem->execute();
     }
 
-    $selProp->close(); $updProp->close(); $logProp->close();
-    $selSup->close();  $updSup->close();  $logSup->close();
     $insItem->close();
 
     $conn->commit();
 
-    $_SESSION['message'] = "Property Issuance/Transfer Slip #{$issuance_id} saved successfully. Stock levels and movement logs have been updated.";
+    $_SESSION['message'] = "Property Issuance/Transfer Slip #{$issuance_id} saved successfully.";
     header('Location: ../pages/property_issuance.php');
     exit;
 
 } catch (Throwable $e) {
-    // Discard everything: stock decrements, logs, and the slip header
+    // Discard the slip header and all line items.
     $conn->rollback();
     $_SESSION['error'] = 'Failed to save the issuance slip: ' . $e->getMessage();
     header('Location: ../pages/property_issuance.php');
