@@ -152,6 +152,7 @@ if ($isAjax) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Supplier Management</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/tailwind.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <style>
     :root {
@@ -179,80 +180,125 @@ if ($isAjax) {
       padding: 0;
     }
 
-    /* Sidebar Styles from procurement_statistics.php */
-    .sidebar {
+    .mobile-sidebar-toggle {
+      display: none;
       position: fixed;
-      left: 0;
-      top: 0;
+      top: 0.75rem;
+      left: 0.75rem;
+      z-index: 1030;
+      width: 2.75rem;
+      height: 2.75rem;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 0.6rem;
+      background: #073b1d;
+      color: #fff;
+      font-size: 1.15rem;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    }
+
+    .mobile-sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1040;
+      background: rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .mobile-sidebar-backdrop.show {
+      display: block;
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .mobile-sidebar-drawer {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 1050;
+      display: flex;
+      flex-direction: column;
+      width: 280px;
+      max-width: 85vw;
       height: 100vh;
-      width: 240px;
-      background: linear-gradient(135deg, var(--primary-green) 0%, var(--dark-green) 100%);
-      color: white;
-      z-index: 1000;
-      box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+      height: 100dvh;
+      background: #073b1d;
+      box-shadow: 6px 0 25px rgba(0, 0, 0, 0.45);
+      transform: translateX(-100%);
+      visibility: hidden;
+      transition: transform 0.3s ease, visibility 0.3s ease;
     }
 
-    .sidebar-header {
-      padding: 15px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    .mobile-sidebar-drawer.open {
+      transform: translateX(0);
+      visibility: visible;
     }
 
-    .sidebar-header h3 {
-      margin: 0;
-      font-weight: 700;
-      font-size: 1.25rem;
-      color: white;
-    }
-
-    .welcome-text {
-      font-size: 0.8rem;
-      opacity: 0.9;
-      margin-top: 5px;
-    }
-
-    .sidebar-nav {
-      padding: 10px 0;
-    }
-
-    .sidebar-nav ul {
-      list-style: none;
-      margin: 0;
-      padding-left: 0;
-    }
-
-    .nav-link {
+    .mobile-sidebar-header {
       display: flex;
       align-items: center;
-      padding: 8px 15px;
-      color: white;
-      text-decoration: none;
-      transition: all 0.3s ease;
-      border-left: 4px solid transparent;
-      font-size: 0.85rem;
+      justify-content: space-between;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      background: #052c16;
     }
 
-    .nav-link:hover {
-      background-color: rgba(255, 255, 255, 0.1);
-      color: white;
-      border-left-color: var(--accent-orange);
+    .mobile-sidebar-title {
+      color: #fff;
+      font-weight: 700;
+      font-size: 1.2rem;
     }
 
-    .nav-link.active {
-      background-color: rgba(255, 255, 255, 0.15);
-      border-left-color: var(--accent-orange);
-      font-weight: 600;
+    .mobile-sidebar-close {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.2rem;
+      height: 2.2rem;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
     }
 
-    .nav-link i {
-      margin-right: 10px;
-      width: 18px;
-      text-align: center;
+    .mobile-sidebar-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 0.75rem;
     }
 
-    .nav-link.logout {
-      color: #ef4444;
-      margin-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    .mobile-sidebar-drawer a {
+      color: rgba(255, 255, 255, 0.85) !important;
+      text-decoration: none !important;
+    }
+
+    .mobile-sidebar-drawer a:hover,
+    .mobile-sidebar-drawer a:focus {
+      color: #fff !important;
+      background-color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    .mobile-sidebar-drawer a.bg-yellow-400 {
+      color: #073b1d !important;
+      background-color: #facc15 !important;
+      font-weight: 600 !important;
+    }
+
+    @media (max-width: 991.98px) {
+      .sidebar {
+        display: none !important;
+      }
+
+      .mobile-sidebar-toggle {
+        display: flex !important;
+      }
+
+      .main-content {
+        margin-left: 0;
+        padding: 1rem;
+      }
     }
 
     /* Main Content Layout Adjustments */
