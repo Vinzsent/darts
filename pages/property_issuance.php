@@ -4,9 +4,6 @@ include '../includes/auth.php';
 include '../includes/db.php';
 include '../includes/header.php';
 
-$user_type = $_SESSION['user_type'] ?? '';
-$dashboard_link = ($user_type == 'Admin') ? '../dashboard.php' : '../dashboard.php';
-
 // Fetch printer header settings for the printed letterhead
 $header_query = $conn->query("SELECT * FROM printer_header_settings WHERE id = 1");
 $print_header = $header_query ? $header_query->fetch_assoc() : null;
@@ -22,66 +19,6 @@ if ($__pc_role === 'propertycustodian') {
     $__pc_header = $__pc_query ? $__pc_query->fetch_assoc() : null;
     if ($__pc_header && trim((string)($__pc_header['school_name'] ?? '')) !== '') {
         $print_header = $__pc_header;
-    }
-}
-
-// ── Role-aware items for the issuance dropdown ──────────────────────────
-// Property Custodian -> their property inventory, Supply In-charge -> the
-// supply inventory, Admin (and any other role) -> items from BOTH
-// inventories. Each item key carries its source table so the receiving
-// end can tell them apart ("property:<id>" / "supply:<id>").
-$__role = str_replace([' ', '-'], '', strtolower($user_type));
-$issuance_items = [];
-
-if ($__role === 'propertycustodian') {
-    $q = $conn->query("SELECT inventory_id, item_name, description, current_stock
-                       FROM property_inventory
-                       WHERE (receiver = 'Property Custodian' OR receiver LIKE '%Property Custodian%')
-                         AND current_stock > 0
-                       ORDER BY item_name ASC");
-    if ($q) while ($r = $q->fetch_assoc()) {
-        $desc = ($r['description'] ?? '') !== '' ? $r['description'] : $r['item_name'];
-        $issuance_items[] = [
-            'key'   => 'property:' . (int)$r['inventory_id'],
-            'name'  => $r['item_name'],
-            'desc'  => $desc,
-            'stock' => (int)$r['current_stock'],
-            'tag'   => '',
-        ];
-    }
-} elseif ($__role === 'supplyincharge') {
-    $q = $conn->query("SELECT inventory_id, item_name, description, current_stock
-                       FROM inventory
-                       WHERE (receiver = 'Supply In-charge' OR receiver LIKE '%Supply In-charge%')
-                         AND current_stock > 0
-                       ORDER BY item_name ASC");
-    if ($q) while ($r = $q->fetch_assoc()) {
-        $desc = ($r['description'] ?? '') !== '' ? $r['description'] : $r['item_name'];
-        $issuance_items[] = [
-            'key'   => 'supply:' . (int)$r['inventory_id'],
-            'name'  => $r['item_name'],
-            'desc'  => $desc,
-            'stock' => (int)$r['current_stock'],
-            'tag'   => '',
-        ];
-    }
-} else {
-    // Admin / other roles: everything from both inventories, tagged by source
-    $q = $conn->query("(SELECT inventory_id, item_name, description, current_stock, 'property' AS src
-                        FROM property_inventory WHERE current_stock > 0)
-                       UNION ALL
-                       (SELECT inventory_id, item_name, description, current_stock, 'supply' AS src
-                       FROM inventory WHERE current_stock > 0)
-                       ORDER BY item_name ASC");
-    if ($q) while ($r = $q->fetch_assoc()) {
-        $desc = ($r['description'] ?? '') !== '' ? $r['description'] : $r['item_name'];
-        $issuance_items[] = [
-            'key'   => $r['src'] . ':' . (int)$r['inventory_id'],
-            'name'  => $r['item_name'],
-            'desc'  => $desc,
-            'stock' => (int)$r['current_stock'],
-            'tag'   => $r['src'] === 'property' ? '[Property]' : '[Supply]',
-        ];
     }
 }
 
@@ -707,6 +644,10 @@ if (isset($_SESSION['error'])) {
             color: #111 !important;
         }
 
+        .print-table tbody td {
+            height: 22px !important;
+        }
+
         .print-signatures {
             margin-top: 12px !important;
             font-size: 9px !important;
@@ -929,19 +870,8 @@ if (isset($_SESSION['error'])) {
                         <tbody id="itemsTableBody">
                             <tr>
                                 <td><input type="number" name="items[0][quantity]" min="1" value="1" required></td>
-                                <td>
-                                    <select name="items[0][item_id]" class="item-select" required onchange="updateItemDescription(this, 0)">
-                                        <option value="">Select Item</option>
-                                            <?php foreach ($issuance_items as $item): ?>
-        <option value="<?= htmlspecialchars($item['key']) ?>"
-            data-description="<?= htmlspecialchars($item['desc']) ?>"
-            data-stock="<?= (int)$item['stock'] ?>">
-            <?= htmlspecialchars(($item['tag'] !== '' ? $item['tag'] . ' ' : '') . $item['name']) ?> (Stock: <?= (int)$item['stock'] ?>)
-        </option>
-    <?php endforeach; ?>
-                                    </select>
-                                </td>
-                                <td><input type="text" name="items[0][description]" placeholder="Item description" readonly></td>
+                                <td><input type="text" name="items[0][item_name]" class="item-name-input" placeholder="Item name" maxlength="255" required></td>
+                                <td><input type="text" name="items[0][description]" placeholder="Item description" maxlength="500"></td>
                                 <td><input type="text" name="items[0][serial_number]" placeholder="Serial number"></td>
                                 <td><input type="text" name="items[0][transferring_code]" placeholder="Transfer code"></td>
                                 <td><input type="text" name="items[0][receiving_code]" placeholder="Receive code"></td>
@@ -1157,20 +1087,6 @@ if (isset($_SESSION['error'])) {
 <script>
     let rowCount = 1;
 
-    // Role-aware item list (property / supply / both) from the server
-    const ISSUANCE_ITEMS = <?= json_encode($issuance_items, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-
-    function buildItemSelectOptions(selectEl) {
-        selectEl.innerHTML = '<option value="">Select Item</option>';
-        ISSUANCE_ITEMS.forEach(function(it) {
-            const opt = document.createElement('option');
-            opt.value = it.key;
-            opt.dataset.description = it.desc;
-            opt.dataset.stock = it.stock;
-            opt.textContent = (it.tag ? it.tag + ' ' : '') + it.name + ' (Stock: ' + it.stock + ')';
-            selectEl.appendChild(opt);
-        });
-    }
     // Add new item row
     function addItemRow() {
         const tbody = document.getElementById('itemsTableBody');
@@ -1178,18 +1094,14 @@ if (isset($_SESSION['error'])) {
 
         row.innerHTML = `
             <td><input type="number" name="items[${rowCount}][quantity]" min="1" value="1" required></td>
-            <td>
-                <select name="items[${rowCount}][item_id]" class="item-select" required onchange="updateItemDescription(this, ${rowCount})">
-                    <option value="">Select Item</option>
-            </td>
-            <td><input type="text" name="items[${rowCount}][description]" placeholder="Item description" readonly></td>
+            <td><input type="text" name="items[${rowCount}][item_name]" class="item-name-input" placeholder="Item name" maxlength="255" required></td>
+            <td><input type="text" name="items[${rowCount}][description]" placeholder="Item description" maxlength="500"></td>
             <td><input type="text" name="items[${rowCount}][serial_number]" placeholder="Serial number"></td>
             <td><input type="text" name="items[${rowCount}][transferring_code]" placeholder="Transfer code"></td>
             <td><input type="text" name="items[${rowCount}][receiving_code]" placeholder="Receive code"></td>
         `;
 
         tbody.appendChild(row);
-        buildItemSelectOptions(row.querySelector('select.item-select'));
         rowCount++;
     }
 
@@ -1199,17 +1111,6 @@ if (isset($_SESSION['error'])) {
         if (tbody.children.length > 1) {
             tbody.removeChild(tbody.lastElementChild);
             rowCount--;
-        }
-    }
-
-    // Update item description when item is selected
-    function updateItemDescription(selectElement, rowIndex) {
-        const selectedOption = selectElement.options[selectElement.selectedIndex];
-        const description = selectedOption.getAttribute('data-description') || '';
-        const descriptionInput = selectElement.closest('tr').querySelector(`input[name="items[${rowIndex}][description]"]`);
-
-        if (descriptionInput) {
-            descriptionInput.value = description;
         }
     }
 
@@ -1223,18 +1124,14 @@ if (isset($_SESSION['error'])) {
             tbody.innerHTML = `
                 <tr>
                     <td><input type="number" name="items[0][quantity]" min="1" value="1" required></td>
-                    <td>
-                        <select name="items[0][item_id]" class="item-select" required onchange="updateItemDescription(this, 0)">
-                            <option value="">Select Item</option>
-                    </td>
-                    <td><input type="text" name="items[0][description]" placeholder="Item description" readonly></td>
+                    <td><input type="text" name="items[0][item_name]" class="item-name-input" placeholder="Item name" maxlength="255" required></td>
+                    <td><input type="text" name="items[0][description]" placeholder="Item description" maxlength="500"></td>
                     <td><input type="text" name="items[0][serial_number]" placeholder="Serial number"></td>
                     <td><input type="text" name="items[0][transferring_code]" placeholder="Transfer code"></td>
                     <td><input type="text" name="items[0][receiving_code]" placeholder="Receive code"></td>
                 </tr>
             `;
             rowCount = 1;
-            buildItemSelectOptions(document.querySelector('#itemsTableBody select.item-select'));
         }
     }
 
@@ -1274,13 +1171,11 @@ if (isset($_SESSION['error'])) {
 
         const printRows = [];
         document.querySelectorAll('#itemsTableBody tr').forEach(function (row) {
-            const itemSelect = row.querySelector('.item-select');
-            if (!itemSelect || !itemSelect.value) {
+            const itemInput = row.querySelector('.item-name-input');
+            if (!itemInput || !itemInput.value.trim()) {
                 return;
             }
 
-            const selectedOption = itemSelect.options[itemSelect.selectedIndex];
-            const itemName = selectedOption.textContent.trim().replace(/\s*\(Stock:\s*[\d,]+\)\s*$/, '');
             const quantityInput = row.querySelector('input[name$="[quantity]"]');
             const descriptionInput = row.querySelector('input[name$="[description]"]');
             const serialInput = row.querySelector('input[name$="[serial_number]"]');
@@ -1288,7 +1183,7 @@ if (isset($_SESSION['error'])) {
             const receivingCodeInput = row.querySelector('input[name$="[receiving_code]"]');
             printRows.push([
                 quantityInput ? quantityInput.value : '',
-                itemName,
+                itemInput.value.trim(),
                 descriptionInput ? descriptionInput.value : '',
                 serialInput ? serialInput.value : '',
                 transferringCodeInput ? transferringCodeInput.value : '',
@@ -1315,39 +1210,10 @@ if (isset($_SESSION['error'])) {
 
     // Form validation before submit
     document.getElementById('issuanceForm').addEventListener('submit', function(e) {
-        const items = document.querySelectorAll('.item-select');
-        let hasItems = false;
-
-        items.forEach(item => {
-            if (item.value) {
-                hasItems = true;
-            }
-        });
-
-        if (!hasItems) {
+        const items = Array.from(document.querySelectorAll('.item-name-input'));
+        if (!items.some(item => item.value.trim())) {
             e.preventDefault();
-            alert('Please select at least one item to transfer.');
-            return false;
-        }
-
-        // Check if quantities don't exceed available stock
-        let stockError = false;
-        items.forEach((item, index) => {
-            if (item.value) {
-                const selectedOption = item.options[item.selectedIndex];
-                const availableStock = parseInt(selectedOption.getAttribute('data-stock'));
-                const quantityInput = item.closest('tr').querySelector('input[type="number"]');
-                const requestedQuantity = parseInt(quantityInput.value);
-
-                if (requestedQuantity > availableStock) {
-                    stockError = true;
-                    alert(`Requested quantity (${requestedQuantity}) exceeds available stock (${availableStock}) for ${selectedOption.text}`);
-                }
-            }
-        });
-
-        if (stockError) {
-            e.preventDefault();
+            alert('Please enter at least one item to transfer.');
             return false;
         }
     });
