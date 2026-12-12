@@ -1,8 +1,90 @@
 <?php
+// Enable detailed diagnostics only when explicitly requested.
+// Open this page as property_inventory.php?debug=1 while troubleshooting.
+$pageDebugEnabled = isset($_GET['debug']) && $_GET['debug'] === '1';
+$pageDebugErrors = [];
+
+if ($pageDebugEnabled) {
+    error_reporting(E_ALL);
+    ini_set('display_errors', '1');
+    ini_set('log_errors', '1');
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+    set_error_handler(function ($severity, $message, $file, $line) use (&$pageDebugErrors) {
+        if (!(error_reporting() & $severity)) {
+            return false;
+        }
+
+        $pageDebugErrors[] = [
+            'type' => 'PHP Warning/Error',
+            'message' => $message,
+            'file' => $file,
+            'line' => $line,
+        ];
+        return true;
+    });
+
+    set_exception_handler(function ($exception) use (&$pageDebugErrors) {
+        $debugError = [
+            'type' => get_class($exception),
+            'message' => $exception->getMessage(),
+            'file' => $exception->getFile(),
+            'line' => $exception->getLine(),
+        ];
+        $pageDebugErrors[] = $debugError;
+        http_response_code(200);
+
+        echo '<div class="alert alert-danger m-3" role="alert" id="propertyInventoryDebug">';
+        echo '<strong>Property Inventory Debug</strong>';
+        echo '<ul class="mb-0 mt-2"><li><strong>'
+            . htmlspecialchars((string)$debugError['type']) . ':</strong> '
+            . htmlspecialchars((string)$debugError['message'])
+            . '<br><small>' . htmlspecialchars((string)$debugError['file'])
+            . ':' . (int)$debugError['line'] . '</small></li></ul></div>';
+    });
+
+    register_shutdown_function(function () use (&$pageDebugErrors) {
+        $error = error_get_last();
+        if ($error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+            $pageDebugErrors[] = [
+                'type' => 'Fatal PHP Error',
+                'message' => $error['message'],
+                'file' => $error['file'],
+                'line' => $error['line'],
+            ];
+        }
+
+        if (!empty($pageDebugErrors) && !headers_sent()) {
+            echo '<div class="alert alert-danger m-3" role="alert" id="propertyInventoryDebug">';
+            echo '<strong>Property Inventory Debug</strong>';
+            echo '<ul class="mb-0 mt-2">';
+            foreach ($pageDebugErrors as $debugError) {
+                echo '<li><strong>' . htmlspecialchars((string)$debugError['type']) . ':</strong> '
+                    . htmlspecialchars((string)$debugError['message'])
+                    . '<br><small>' . htmlspecialchars((string)$debugError['file'])
+                    . ':' . (int)$debugError['line'] . '</small></li>';
+            }
+            echo '</ul></div>';
+        }
+    });
+}
+
 require_once __DIR__ . '/../includes/helpers.php';
 $pageTitle = 'Property Inventory Management';
 include '../includes/auth.php';
 include '../includes/db.php';
+
+if ($pageDebugEnabled) {
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+    if (isset($conn) && $conn->connect_errno) {
+        $pageDebugErrors[] = [
+            'type' => 'Database Connection Error',
+            'message' => $conn->connect_error,
+            'file' => __FILE__,
+            'line' => __LINE__,
+        ];
+    }
+}
 
 // Handle AJAX requests for pagination
 if (isset($_GET['ajax']) && $_GET['ajax'] == 1) {
@@ -1219,6 +1301,48 @@ if ($categories_result && $categories_result->num_rows > 0) {
 
     <!-- Main Content -->
     <div class="main-content">
+        <?php if ($pageDebugEnabled): ?>
+            <?php
+            $pageDebugQueryErrors = [];
+            $pageDebugPhpErrors = !empty($pageDebugErrors) ? $pageDebugErrors : [];
+            foreach ([
+                'inventory' => isset($result) ? $result : null,
+                'received' => isset($result1) ? $result1 : null,
+                'stock logs' => isset($stock_logs_result) ? $stock_logs_result : null,
+                'suppliers' => isset($suppliers_result) ? $suppliers_result : null,
+                'categories' => isset($categories_result) ? $categories_result : null,
+            ] as $queryName => $queryResult) {
+                if ($queryResult === false) {
+                    $pageDebugQueryErrors[] = $queryName . ': ' . ($conn->error ?: 'query returned false');
+                }
+            }
+            ?>
+            <?php if (!empty($pageDebugQueryErrors)): ?>
+                <div class="alert alert-danger" role="alert" id="propertyInventoryQueryDebug">
+                    <strong>Property Inventory Query Errors</strong>
+                    <ul class="mb-0 mt-2">
+                        <?php foreach ($pageDebugQueryErrors as $queryError): ?>
+                            <li><?= htmlspecialchars($queryError) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+            <?php if (!empty($pageDebugPhpErrors)): ?>
+                <div class="alert alert-danger" role="alert" id="propertyInventoryPhpDebug">
+                    <strong>Property Inventory PHP Errors</strong>
+                    <ul class="mb-0 mt-2">
+                        <?php foreach ($pageDebugPhpErrors as $phpError): ?>
+                            <li>
+                                <strong><?= htmlspecialchars((string)$phpError['type']) ?>:</strong>
+                                <?= htmlspecialchars((string)$phpError['message']) ?>
+                                <br><small><?= htmlspecialchars((string)$phpError['file']) ?>:<?= (int)$phpError['line'] ?></small>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+        <?php endif; ?>
+
         <!-- Success/Error Messages -->
         <?php if (isset($_SESSION['success'])): ?>
             <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -1901,7 +2025,6 @@ if ($categories_result && $categories_result->num_rows > 0) {
                     </table>
                 </div>
 
-                <?php if (strtolower($user_type) != 'purchasing officer' && strtolower($user_type) != 'purchasing staff' && strtolower($user_type) != 'purchasingstaff'): ?>
                     <div class="pagination-container px-3">
                         <div class="pagination-info">
                             Showing <?= ($total_records > 0) ? $offset + 1 : 0 ?> to <?= min($offset + $records_per_page, $total_records) ?> of <?= $total_records ?> entries
@@ -1957,7 +2080,6 @@ if ($categories_result && $categories_result->num_rows > 0) {
                             </nav>
                         <?php endif; ?>
                     </div>
-                <?php endif; ?>
 
 
 
@@ -2063,7 +2185,7 @@ if ($categories_result && $categories_result->num_rows > 0) {
                         </table>
                     </div>
 
-                    <?php if ($logs_total_pages > 1 && strtolower($user_type ?? '') != 'purchasing officer' && strtolower($user_type ?? '') != 'purchasing staff' && strtolower($user_type ?? '') != 'purchasingstaff'): ?>
+                    <?php if ($logs_total_pages > 1): ?>
                         <nav>
                             <ul class="pagination pagination-sm justify-content-center mt-2 mb-2">
                                 <?php
@@ -4133,7 +4255,6 @@ if ($categories_result && $categories_result->num_rows > 0) {
             echo '</tbody></table></div>';
 
             // Output pagination (compact with ellipses)
-            if (strtolower($user_type ?? '') != 'purchasing officer' && strtolower($user_type ?? '') != 'purchasing staff' && strtolower($user_type ?? '') != 'purchasingstaff') {
                 echo '<div class="pagination-container px-3">';
                 echo '<div class="pagination-info">Showing ' . (($total_records > 0) ? $offset + 1 : 0) . ' to ' . min($offset + $records_per_page, $total_records) . ' of ' . $total_records . ' entries</div>';
                 if ($total_pages > 1) {
@@ -4181,7 +4302,6 @@ if ($categories_result && $categories_result->num_rows > 0) {
                     echo '</ul></nav>';
                 }
                 echo '</div>';
-            }
             exit;
         }
         ?>
