@@ -3,6 +3,16 @@ require_once __DIR__ . '/../includes/auth.php';
 session_start();
 include '../includes/db.php';
 
+$campus = strtoupper(trim($_POST['campus'] ?? 'TED'));
+if (!in_array($campus, ['TED', 'BED'], true)) {
+    $_SESSION['error'] = "Invalid campus selection.";
+    header("Location: ../pages/rooms_inventory.php");
+    exit;
+}
+$rooms_page = $campus === 'BED'
+    ? "../pages/rooms_inventory_bed.php"
+    : "../pages/rooms_inventory.php";
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Collect and sanitize input
     $building_name = trim($_POST['building_name'] ?? '');
@@ -22,27 +32,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Validation
     if (empty($building_name) || empty($room_number) || empty($floor)) {
         $_SESSION['error'] = "Please fill in all required fields: Building Name, Room Number, and Floor.";
-        header("Location: ../pages/rooms_inventory.php");
+        header("Location: $rooms_page");
         exit;
     }
 
     // Validate floor value
     if (!in_array($floor, ['R', 'N', 'O'])) {
         $_SESSION['error'] = "Invalid floor selection.";
-        header("Location: ../pages/rooms_inventory.php");
+        header("Location: $rooms_page");
         exit;
     }
 
-    // Check if room already exists (unique constraint: building_name + room_number)
-    $check_stmt = $conn->prepare("SELECT id FROM rooms_inventory WHERE building_name = ? AND room_number = ?");
-    $check_stmt->bind_param("ss", $building_name, $room_number);
+    // Room numbers may repeat across campuses, but not within one campus.
+    $check_stmt = $conn->prepare("SELECT id FROM rooms_inventory WHERE campus = ? AND building_name = ? AND room_number = ?");
+    $check_stmt->bind_param("sss", $campus, $building_name, $room_number);
     $check_stmt->execute();
     $result = $check_stmt->get_result();
     
     if ($result->num_rows > 0) {
         $check_stmt->close();
         $_SESSION['error'] = "Room already exists: $building_name - Room $room_number";
-        header("Location: ../pages/rooms_inventory.php");
+        header("Location: $rooms_page");
         exit;
     }
     $check_stmt->close();
@@ -50,13 +60,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Insert into the database
     $stmt = $conn->prepare("
         INSERT INTO rooms_inventory 
-        (building_name, room_number, floor, fluorescent_light, electric_fans_wall, ceiling, 
+        (campus, building_name, room_number, floor, fluorescent_light, electric_fans_wall, ceiling,
          chairs_mono, steel, plastic_mini, teacher_table, black_whiteboard, platform, tv) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
     
-    $stmt->bind_param("sssiiiiiiiiii", 
-        $building_name, $room_number, $floor, $fluorescent_light, $electric_fans_wall, 
+    $stmt->bind_param("ssssiiiiiiiiii",
+        $campus, $building_name, $room_number, $floor, $fluorescent_light, $electric_fans_wall,
         $ceiling, $chairs_mono, $steel, $plastic_mini, $teacher_table, 
         $black_whiteboard, $platform, $tv
     );
@@ -72,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $_SESSION['error'] = "Invalid request method.";
 }
 
-header("Location: ../pages/rooms_inventory.php");
+header("Location: $rooms_page");
 exit;
 ?>
 
