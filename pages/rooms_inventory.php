@@ -1,20 +1,25 @@
 <?php
-$pageTitle = 'Rooms Inventory';
+$roomCampus = $roomCampus ?? 'TED';
+$pageTitle = 'Rooms Inventory - ' . $roomCampus;
 include '../includes/auth.php';
 include '../includes/db.php';
 
 $user_type = $_SESSION['user_type'] ?? '';
 $dashboard_link = ($user_type == 'Admin') ? '../dashboard.php' : '../dashboard.php';
 
-// Fetch all rooms inventory data
-$query = "SELECT * FROM rooms_inventory ORDER BY building_name, floor, room_number";
-$result = mysqli_query($conn, $query);
+// Fetch rooms for the selected campus
+$query = "SELECT * FROM rooms_inventory WHERE campus = ? ORDER BY building_name, floor, room_number";
+$stmt = $conn->prepare($query);
+$stmt->bind_param("s", $roomCampus);
+$stmt->execute();
+$result = $stmt->get_result();
 $rooms = [];
 if ($result) {
     while ($row = mysqli_fetch_assoc($result)) {
         $rooms[] = $row;
     }
 }
+$stmt->close();
 
 // Group rooms by floor
 $roomsByFloor = [];
@@ -90,7 +95,7 @@ if (!empty($roomsByFloor)) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css" integrity="sha512-5Hs3dF2AEPkpNAR7UiOHba+lRSJNeM2ECkwxUIxC1Q/FLycGTbNapWXB4tP889k5T5Ju8fs4b1P5z/iB4nMfSQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="../assets/css/tailwind.min.css">
-    <title>Rooms Inventory</title>
+    <title>Rooms Inventory - <?= htmlspecialchars($roomCampus) ?> Campus</title>
 </head>
 
 <style>
@@ -1139,7 +1144,7 @@ if (!empty($roomsByFloor)) {
     <main class="main-content">
         <div class="content-header">
             <h1><i class="fas fa-door-open"></i> Rooms Inventory</h1>
-            <p style="margin: 5px 0 0 0; opacity: 0.9;">Main Campus</p>
+            <p style="margin: 5px 0 0 0; opacity: 0.9;"><?= htmlspecialchars($roomCampus) ?> Campus</p>
         </div>
 
         <!-- Success/Error Messages -->
@@ -1413,7 +1418,13 @@ if (!empty($roomsByFloor)) {
                 roomIdInput.name = 'room_id';
                 roomIdInput.value = roomId;
 
+                const campusInput = document.createElement('input');
+                campusInput.type = 'hidden';
+                campusInput.name = 'campus';
+                campusInput.value = <?= json_encode($roomCampus) ?>;
+
                 form.appendChild(roomIdInput);
+                form.appendChild(campusInput);
                 document.body.appendChild(form);
                 form.submit();
             }
