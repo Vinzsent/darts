@@ -267,7 +267,7 @@ unset($_SESSION['profile_success'], $_SESSION['profile_error']);
 
     .btn-cancel {
         background: transparent;
-        color: #6c757d;
+        color: #ffffff;
         border: 1.5px solid #dee2e6;
         border-radius: 10px;
         padding: .75rem 1.5rem;
