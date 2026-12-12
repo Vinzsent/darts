@@ -1392,6 +1392,7 @@ $verifier_name = 'Marilou L. Suarez';
         document.getElementById('rrDate').textContent = po.received_date ?
             new Date(po.received_date).toLocaleDateString() :
             (po.po_date ? new Date(po.po_date).toLocaleDateString() : '');
+        document.getElementById('rrPoNumber').textContent = po.po_number || '';
 
         // Fill table: real items first, then blank filler rows.
         // The exact row count and font size are worked out below, then the body
@@ -1547,9 +1548,15 @@ $verifier_name = 'Marilou L. Suarez';
                 <span class="rr-field-label">Received from:</span>
                 <span class="rr-underline rr-underline-wide" id="rrSupplier">&nbsp;</span>
             </div>
-            <div class="rr-field-group">
-                <span class="rr-field-label">Date:</span>
-                <span class="rr-underline rr-underline-date" id="rrDate">&nbsp;</span>
+            <div class="rr-field-column">
+                <div class="rr-field-group">
+                    <span class="rr-field-label">Date:</span>
+                    <span class="rr-underline rr-underline-date" id="rrDate">&nbsp;</span>
+                </div>
+                <div class="rr-field-group">
+                    <span class="rr-field-label">PO No:</span>
+                    <span class="rr-underline rr-underline-date" id="rrPoNumber">&nbsp;</span>
+                </div>
             </div>
         </div>
 
@@ -1714,6 +1721,17 @@ $verifier_name = 'Marilou L. Suarez';
     .rr-field-group {
         display: flex;
         align-items: baseline;
+    }
+
+    .rr-field-column {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+    .rr-field-column .rr-field-label {
+        width: 42px;
+        flex-shrink: 0;
     }
 
     .rr-field-label {
