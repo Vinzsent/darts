@@ -499,7 +499,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
 
         body {
             font-family: Arial, sans-serif !important;
-            font-size: 12px !important;
+            font-size: 14px !important;
             color: black !important;
             margin: 0 !important;
             padding: 0 !important;
@@ -624,7 +624,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
             background: #fff !important;
             color: #111 !important;
             font-family: Arial, sans-serif !important;
-            font-size: 12px !important;
+            font-size: 14px !important;
         }
 
         body * {
@@ -705,19 +705,19 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
         .college-name {
             margin: 0;
             color: #7dbb80 !important;
-            font-size: 30px;
+            font-size: 33px;
             letter-spacing: 1px;
         }
 
         .college-subtitle {
             margin: 2px 0;
             color: #7dbb80 !important;
-            font-size: 14px;
+            font-size: 16px;
             opacity: 1;
         }
 
         .college-subtitle:first-of-type {
-            font-size: 18px;
+            font-size: 20px;
             font-weight: 700;
         }
 
@@ -729,7 +729,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
             border-radius: 0;
             background: #fff !important;
             color: #555 !important;
-            font-size: 11px;
+            font-size: 13px;
             font-weight: 400;
             line-height: 1.25;
         }
@@ -742,7 +742,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
             padding: 6px 8px;
             background: #80bd83 !important;
             color: #fff !important;
-            font-size: 11px;
+            font-size: 13px;
             font-weight: 600;
             white-space: nowrap;
         }
@@ -750,7 +750,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
         .transfer-title {
             margin: 0 0 15px;
             color: #111 !important;
-            font-size: 13px;
+            font-size: 15px;
             letter-spacing: 0;
             line-height: 1.25;
         }
@@ -786,7 +786,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
             display: inline-block;
             margin: 0;
             color: #111 !important;
-            font-size: 11px;
+            font-size: 13px;
             font-weight: 700;
             white-space: nowrap;
         }
@@ -802,7 +802,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
             box-shadow: none !important;
             color: #111 !important;
             font-family: Arial, sans-serif !important;
-            font-size: 11px !important;
+            font-size: 13px !important;
         }
 
         .underline-input {
@@ -842,7 +842,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
 
         .checkbox-item label {
             color: #111 !important;
-            font-size: 11px;
+            font-size: 13px;
         }
 
         .checkbox-item input[type="checkbox"] {
@@ -866,7 +866,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
             left: 50%;
             content: "X";
             color: #111;
-            font-size: 10px;
+            font-size: 12px;
             line-height: 1;
             transform: translate(-50%, -50%);
         }
@@ -909,7 +909,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
             padding: 0;
             border: 0;
             color: #111 !important;
-            font-size: 11px;
+            font-size: 13px;
             letter-spacing: 0;
             text-decoration: underline;
         }
@@ -965,7 +965,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
             order: 0;
             margin: 0 0 34px;
             color: #111 !important;
-            font-size: 11px;
+            font-size: 13px;
             font-weight: 700;
             letter-spacing: 0;
             text-transform: none;
@@ -983,7 +983,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
         .signature-subtitle {
             order: 2;
             color: #111 !important;
-            font-size: 11px;
+            font-size: 13px;
             font-style: normal;
         }
 
@@ -991,7 +991,7 @@ $is_temporary_transfer = in_array('temporary', $selected_transfer_types, true);
             order: 3;
             margin: 0 0 0 12px;
             color: #111 !important;
-            font-size: 11px;
+            font-size: 13px;
             font-weight: 400;
         }
 
