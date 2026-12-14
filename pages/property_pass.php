@@ -69,15 +69,15 @@ if (is_array($saved_form)) {
     $pass_id = (int)($saved_form['pass_id'] ?? $pass_id);
     unset($_SESSION['property_pass_form']);
 }
-if (count($form_items) < 6) {
-    $form_items = array_pad($form_items, 6, [
+if (!$form_items) {
+    $form_items = [[
         'item_name' => '',
         'quantity' => '',
         'specific_description' => '',
         'reason_for_release' => '',
         'return_date' => '',
         'remarks' => '',
-    ]);
+    ]];
 }
 
 $search = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
@@ -255,8 +255,9 @@ include '../includes/sidebar.php';
         .pass-preview{display:flex!important;position:absolute;top:0;left:0;width:100%;height:100vh;box-sizing:border-box;flex-direction:column;justify-content:space-between;padding:0!important;background:#fff!important}
         .pass-print-actions{display:none!important}
         .pass-print-document{width:100%;font-size:11px}
-        .pass-print-copy{flex:0 0 auto;break-inside:avoid;page-break-inside:avoid}
+        .pass-print-copy{flex:0 0 auto;padding-top:.16in;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid}
         .pass-print-copy--duplicate{display:block!important;margin-top:0}
+        .pass-print-title{margin:20px 0 6px!important}
         .pass-print-cutline{display:block!important;position:absolute;top:50%;left:0;width:100%;height:0;border-top:1px dashed #666;text-align:center;line-height:0}
         .pass-print-cutline:after{content:"CUT HERE";position:relative;top:-.55em;padding:0 8px;background:#fff;color:#555;font-size:9px;line-height:1}
         .pass-print-table tr{break-inside:avoid;page-break-inside:avoid}
