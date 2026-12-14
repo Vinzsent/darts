@@ -2,7 +2,6 @@
 $pageTitle = 'Employee Inventory List';
 include '../includes/auth.php';
 include '../includes/db.php';
-include '../includes/header.php';
 
 // Get user information from session with multiple fallbacks
 $user_type = $_SESSION['user_type'] ?? $_SESSION['user']['user_type'] ?? '';
@@ -11,6 +10,7 @@ $user_id = $_SESSION['user_id'] ?? $_SESSION['id'] ?? $_SESSION['user']['id'] ??
 // Check if user is Supply In-charge or Admin
 $allowed_roles = ['property custodian', 'admin'];
 if (!in_array(strtolower(trim($user_type)), $allowed_roles)) {
+    include '../includes/header.php';
     echo '<div class="container mt-5"><div class="alert alert-danger" role="alert">
           <h4 class="alert-heading"><i class="fas fa-exclamation-triangle"></i> Access Denied</h4>
           <p>You do not have permission to view this page. This page is restricted to the <strong>Property Custodian</strong> and <strong>Admin</strong> roles.</p>
@@ -23,13 +23,21 @@ if (!in_array(strtolower(trim($user_type)), $allowed_roles)) {
 
 $office = $_GET['office'] ?? '';
 if (empty($office)) {
-    echo "<script>alert('Invalid office specified.'); window.location.href='employee_inventory.php';</script>";
+    header('Location: employee_inventory.php');
     exit;
 }
+
+include '../includes/header.php';
 
 // Fetch all users associated with this department/office directly from employees table
 $employees = [];
 $user_ids = [];
+$employeeInventoryTable = $conn->query("SHOW TABLES LIKE 'employee_inventory'");
+$inventoryTableAvailable = $employeeInventoryTable && $employeeInventoryTable->num_rows > 0;
+$inventoryTableError = '';
+if (!$inventoryTableAvailable) {
+    $inventoryTableError = 'Table employee_inventory is not available in the database.';
+}
 
 $user_query = "
     SELECT id, first_name, last_name, user_type, username, email 
@@ -59,7 +67,7 @@ $stmt->close();
 if (!empty($user_ids)) {
     // 1. Get from supply_request
     $supply_query = "
-        SELECT user_id, item_name, category, brand, color, size, type, quantity_requested, quality_issued, status, date_requested
+        SELECT user_id, item_name, category, brand, color, size, type, quantity_requested, quality_issued, unit, status, date_requested
         FROM supply_request
         WHERE user_id IN (" . implode(',', array_map('intval', $user_ids)) . ")
     ";
@@ -98,46 +106,58 @@ if (!empty($user_ids)) {
     }
     $stmt->close();
 
-    // 3. Get from employee_inventory
-    $emp_inv_query = "
+    // 3. Get from employee_inventory when its optional table is installed.
+    if ($inventoryTableAvailable) {
+        $emp_inv_query = "
         SELECT id, user_id, item_type, item_name, category, brand, color, size, type, serial_number, quantity, unit, date_issued, status, remarks
         FROM employee_inventory
         WHERE user_id IN (" . implode(',', array_map('intval', $user_ids)) . ")
     ";
-    $stmt = $conn->prepare($emp_inv_query);
-    $stmt->execute();
-    $res = $stmt->get_result();
-    while ($row = $res->fetch_assoc()) {
-        $u_id = $row['user_id'];
-        $item_details = $row['item_name'];
-        if (!empty($row['brand'])) $item_details .= ' (' . $row['brand'] . ')';
-        if (!empty($row['serial_number'])) $item_details .= ' [S/N: ' . $row['serial_number'] . ']';
-        if (!empty($row['remarks'])) $item_details .= ' - ' . $row['remarks'];
+        $stmt = $conn->prepare($emp_inv_query);
+        if ($stmt === false) {
+            $inventoryTableAvailable = false;
+            $inventoryTableError = $conn->error;
+            error_log('Unable to load employee inventory records: ' . $inventoryTableError);
+        } elseif ($stmt->execute()) {
+            $res = $stmt->get_result();
+            while ($row = $res->fetch_assoc()) {
+                $u_id = $row['user_id'];
+                $item_details = $row['item_name'];
+                if (!empty($row['brand'])) $item_details .= ' (' . $row['brand'] . ')';
+                if (!empty($row['serial_number'])) $item_details .= ' [S/N: ' . $row['serial_number'] . ']';
+                if (!empty($row['remarks'])) $item_details .= ' - ' . $row['remarks'];
 
-        $employees[$u_id]['inventory'][] = [
-            'emp_inv_id'    => $row['id'],          // id from employee_inventory for edit/delete
-            'editable'      => true,
-            'item'          => $item_details,
-            'category'      => $row['category'] ?: ($row['item_type'] == 'Supply' ? 'Supply' : 'Property'),
-            'status'        => $row['status'] ?: 'Issued',
-            'assigned'      => $row['quantity'] . ' ' . ($row['unit'] ?: 'pcs') . ($row['date_issued'] ? ' (' . $row['date_issued'] . ')' : ''),
-            // raw fields for edit form
-            'raw_item_type'     => $row['item_type'],
-            'raw_item_name'     => $row['item_name'],
-            'raw_brand'         => $row['brand'],
-            'raw_size'          => $row['size'],
-            'raw_color'         => $row['color'],
-            'raw_type'          => $row['type'],
-            'raw_category'      => $row['category'],
-            'raw_serial_number' => $row['serial_number'],
-            'raw_quantity'      => $row['quantity'],
-            'raw_unit'          => $row['unit'],
-            'raw_date_issued'   => $row['date_issued'],
-            'raw_status'        => $row['status'],
-            'raw_remarks'       => $row['remarks'],
-        ];
+                $employees[$u_id]['inventory'][] = [
+                    'emp_inv_id'    => $row['id'],
+                    'editable'      => true,
+                    'item'          => $item_details,
+                    'category'      => $row['category'] ?: ($row['item_type'] == 'Supply' ? 'Supply' : 'Property'),
+                    'status'        => $row['status'] ?: 'Issued',
+                    'assigned'      => $row['quantity'] . ' ' . ($row['unit'] ?: 'pcs') . ($row['date_issued'] ? ' (' . $row['date_issued'] . ')' : ''),
+                    'raw_item_type'     => $row['item_type'],
+                    'raw_item_name'     => $row['item_name'],
+                    'raw_brand'         => $row['brand'],
+                    'raw_size'          => $row['size'],
+                    'raw_color'         => $row['color'],
+                    'raw_type'          => $row['type'],
+                    'raw_category'      => $row['category'],
+                    'raw_serial_number' => $row['serial_number'],
+                    'raw_quantity'      => $row['quantity'],
+                    'raw_unit'          => $row['unit'],
+                    'raw_date_issued'   => $row['date_issued'],
+                    'raw_status'        => $row['status'],
+                    'raw_remarks'       => $row['remarks'],
+                ];
+            }
+        } else {
+            $inventoryTableAvailable = false;
+            $inventoryTableError = $stmt->error;
+            error_log('Unable to load employee inventory records: ' . $inventoryTableError);
+        }
+        if ($stmt !== false) {
+            $stmt->close();
+        }
     }
-    $stmt->close();
 }
 
 $employees_list = array_values($employees);
@@ -1054,6 +1074,14 @@ $employees_list = array_values($employees);
         <!-- Main Content -->
         <div class="main-content">
             <div class="container">
+                <?php if (!$inventoryTableAvailable): ?>
+                    <div class="alert alert-warning" role="alert">
+                        Manually assigned inventory is temporarily unavailable because the employee inventory table could not be loaded.
+                        <?php if (isset($_GET['debug']) && $_GET['debug'] === '1' && $inventoryTableError !== ''): ?>
+                            <br><small><?= htmlspecialchars($inventoryTableError) ?></small>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
 
                 <!-- Page Header -->
                 <header class="page-header">
@@ -1118,9 +1146,11 @@ $employees_list = array_values($employees);
                         <div class="stat-item" style="font-size: 0.85rem; color: #4d6079;"><i class="fas fa-box" style="color: #073b1d; margin-right: 5px;"></i> Total items: <strong id="totalItems" style="color: #073b1d;">0</strong></div>
                         <div class="stat-item" style="font-size: 0.85rem; color: #4d6079;"><i class="fas fa-check-circle" style="color: #073b1d; margin-right: 5px;"></i> Active items: <strong id="inUseItems" style="color: #073b1d;">0</strong></div>
                     </div>
-                    <button class="btn btn-sm" id="btnAssignItemToggle" style="font-size: 0.75rem; padding: 5px 12px; border-radius: 6px; border: none; background: #073b1d; color: white; font-weight: 600;">
-                        <i class="fas fa-plus-circle me-1"></i> Assign Item
-                    </button>
+                    <?php if ($inventoryTableAvailable): ?>
+                        <button class="btn btn-sm" id="btnAssignItemToggle" style="font-size: 0.75rem; padding: 5px 12px; border-radius: 6px; border: none; background: #073b1d; color: white; font-weight: 600;">
+                            <i class="fas fa-plus-circle me-1"></i> Assign Item
+                        </button>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Assignment Form removed from here — now opens in Bootstrap modal (#addAssignModal) -->
@@ -1390,7 +1420,7 @@ $employees_list = array_values($employees);
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const employees = <?php echo json_encode($employees_list); ?>;
-            const canManage = <?php echo (in_array($_SESSION['user_type'] ?? '', ['Admin', 'Property Custodian'])) ? 'true' : 'false'; ?>;
+            const canManage = <?php echo ($inventoryTableAvailable && in_array($_SESSION['user_type'] ?? '', ['Admin', 'Property Custodian'])) ? 'true' : 'false'; ?>;
             let currentEmp  = null;
             const grid = document.getElementById('employeeGrid');
             const searchInput = document.getElementById('searchInput');
