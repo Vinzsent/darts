@@ -392,6 +392,10 @@ include '../includes/header.php';
         transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
 
+    .field-row input[type="date"]:not(.has-date)::-webkit-datetime-edit {
+        color: transparent;
+    }
+
     .field-row input:focus {
         border-color: #80bf83;
         background: #fff;
@@ -820,7 +824,7 @@ include '../includes/header.php';
         }
 
         .form-heading {
-            margin: 1.5mm 0 0.5mm !important;
+            margin: 5mm 0 0.5mm !important;
             font-size: 11pt !important;
             line-height: 1.1 !important;
         }
@@ -916,7 +920,7 @@ include '../includes/header.php';
         }
 
         .replacement-note {
-            margin: 2mm 0 1.5mm !important;
+            margin: 2mm 0 4mm !important;
             font-size: 8pt !important;
             line-height: 1.2 !important;
         }
@@ -1143,10 +1147,25 @@ include '../includes/header.php';
     const printCopies = document.getElementById('printCopies');
     const borrowerNameInput = document.getElementById('borrowerName');
     const preparedByName = document.getElementById('preparedByName');
+    const dateInputs = document.querySelectorAll('#borrowerForm input[type="date"]');
 
     function syncPreparedByName() {
         preparedByName.textContent = borrowerNameInput.value.trim();
     }
+
+    function syncDateInput(input) {
+        input.classList.toggle('has-date', input.value !== '');
+    }
+
+    dateInputs.forEach(function(input) {
+        syncDateInput(input);
+        input.addEventListener('input', function() {
+            syncDateInput(input);
+        });
+        input.addEventListener('change', function() {
+            syncDateInput(input);
+        });
+    });
 
     borrowerNameInput.addEventListener('input', syncPreparedByName);
     syncPreparedByName();
@@ -1207,6 +1226,9 @@ include '../includes/header.php';
             sourceInputs.forEach(function(input, index) {
                 copyInputs[index].value = input.value;
                 copyInputs[index].checked = input.checked;
+                if (copyInputs[index].type === 'date') {
+                    syncDateInput(copyInputs[index]);
+                }
             });
 
             printCopies.appendChild(copy);
