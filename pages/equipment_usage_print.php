@@ -376,8 +376,9 @@ include '../includes/header.php';
             font-size: 9px;
         }
         .usage-title {
-            margin: 4px auto 1px;
+            margin: 14px auto 1px;
             padding: 2px 6px;
+            background: transparent !important;
             font-size: 14px;
         }
         .usage-subtitle {
