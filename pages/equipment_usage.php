@@ -91,15 +91,15 @@ if (is_array($saved_form)) {
     $edit_id = (int)($saved_form['edit_id'] ?? $edit_id);
     unset($_SESSION['equipment_usage_form']);
 }
-if (count($form_items) < 6) {
-    $form_items = array_pad($form_items, 6, [
+if (!$form_items) {
+    $form_items = [[
         'quantity' => '',
         'equipment_unit' => '',
         'good_condition' => '',
         'damaged' => '',
         'missing' => '',
         'remarks' => '',
-    ]);
+    ]];
 }
 
 $search = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
