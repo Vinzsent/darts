@@ -21,6 +21,54 @@ $operation = isset($_POST['operation']) && is_string($_POST['operation']) ? $_PO
 $usage_id = filter_var($_POST['usage_id'] ?? null, FILTER_VALIDATE_INT);
 $usage_id = $usage_id && $usage_id > 0 ? $usage_id : 0;
 
+if ($operation === 'return') {
+    if ($usage_id < 1) {
+        $_SESSION['equipment_usage_error'] = 'Select a valid report to mark as returned.';
+    } else {
+        $stmt = $conn->prepare(
+            "UPDATE equipment_usage_reports
+             SET status = 'Returned', returned_at = COALESCE(returned_at, NOW())
+             WHERE usage_id = ? AND status = 'Borrowed'"
+        );
+        if (!$stmt) {
+            error_log('Unable to prepare equipment usage return update: ' . $conn->error);
+            $_SESSION['equipment_usage_error'] = 'The report could not be marked as returned. Please try again.';
+        } else {
+            $stmt->bind_param('i', $usage_id);
+            if (!$stmt->execute()) {
+                error_log('Unable to mark equipment usage report as returned: ' . $stmt->error);
+                $_SESSION['equipment_usage_error'] = 'The report could not be marked as returned. Please try again.';
+            } elseif ($stmt->affected_rows > 0) {
+                $_SESSION['equipment_usage_success'] = 'Equipment usage report marked as returned.';
+            } else {
+                $status_stmt = $conn->prepare('SELECT status FROM equipment_usage_reports WHERE usage_id = ?');
+                if (!$status_stmt) {
+                    error_log('Unable to verify equipment usage return status: ' . $conn->error);
+                    $_SESSION['equipment_usage_error'] = 'The report could not be marked as returned. Please try again.';
+                } else {
+                    $status_stmt->bind_param('i', $usage_id);
+                    if (!$status_stmt->execute()) {
+                        error_log('Unable to verify equipment usage return status: ' . $status_stmt->error);
+                        $_SESSION['equipment_usage_error'] = 'The report could not be marked as returned. Please try again.';
+                    } else {
+                        $status_result = $status_stmt->get_result();
+                        $existing_report = $status_result ? $status_result->fetch_assoc() : null;
+                        if ($existing_report && $existing_report['status'] === 'Returned') {
+                            $_SESSION['equipment_usage_success'] = 'This equipment usage report is already marked as returned.';
+                        } else {
+                            $_SESSION['equipment_usage_error'] = 'That equipment usage report no longer exists.';
+                        }
+                    }
+                    $status_stmt->close();
+                }
+            }
+            $stmt->close();
+        }
+    }
+    header('Location: ../pages/equipment_usage.php');
+    exit;
+}
+
 if ($operation === 'delete') {
     if ($usage_id < 1) {
         $_SESSION['equipment_usage_error'] = 'Select a valid report to delete.';
@@ -197,22 +245,24 @@ $save_error = '';
 if ($operation === 'create') {
     $stmt = $conn->prepare(
         'INSERT INTO equipment_usage_reports
-            (borrower_name, department, purpose, date_filed, borrowed_at, returned_at, remarks)
-         VALUES (?, ?, ?, ?, ?, ?, ?)'
+            (borrower_name, department, purpose, date_filed, borrowed_at, returned_at, remarks, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     );
     if (!$stmt) {
         error_log('Unable to prepare equipment usage report insert: ' . $conn->error);
         $save_error = 'Equipment usage details could not be saved. Please try again.';
     } else {
+        $status = $returned_at !== null ? 'Returned' : 'Borrowed';
         $stmt->bind_param(
-            'sssssss',
+            'ssssssss',
             $record['borrower_name'],
             $record['department'],
             $record['purpose'],
             $record['date_filed'],
             $borrowed_at,
             $returned_at,
-            $record['remarks']
+            $record['remarks'],
+            $status
         );
         if (!$stmt->execute()) {
             error_log('Unable to create equipment usage report: ' . $stmt->error);
@@ -225,15 +275,16 @@ if ($operation === 'create') {
 } else {
     $stmt = $conn->prepare(
         'UPDATE equipment_usage_reports
-         SET borrower_name = ?, department = ?, purpose = ?, date_filed = ?, borrowed_at = ?, returned_at = ?, remarks = ?
+         SET borrower_name = ?, department = ?, purpose = ?, date_filed = ?, borrowed_at = ?, returned_at = ?, remarks = ?, status = ?
          WHERE usage_id = ?'
     );
     if (!$stmt) {
         error_log('Unable to prepare equipment usage report update: ' . $conn->error);
         $save_error = 'Equipment usage details could not be saved. Please try again.';
     } else {
+        $status = $returned_at !== null ? 'Returned' : 'Borrowed';
         $stmt->bind_param(
-            'sssssssi',
+            'ssssssssi',
             $record['borrower_name'],
             $record['department'],
             $record['purpose'],
@@ -241,6 +292,7 @@ if ($operation === 'create') {
             $borrowed_at,
             $returned_at,
             $record['remarks'],
+            $status,
             $usage_id
         );
         if (!$stmt->execute()) {
