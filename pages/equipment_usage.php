@@ -158,7 +158,7 @@ $pagination_end = min($total_pages, $current_page + 2);
 if ($reports_query_ready) {
     if ($search !== '') {
         $stmt = $conn->prepare(
-            'SELECT usage_id, borrower_name, department, purpose, date_filed, borrowed_at, returned_at
+            'SELECT usage_id, borrower_name, department, purpose, date_filed, borrowed_at, returned_at, status
              FROM equipment_usage_reports
              WHERE borrower_name LIKE ? OR department LIKE ? OR purpose LIKE ?
              ORDER BY usage_id DESC
@@ -183,7 +183,7 @@ if ($reports_query_ready) {
         }
     } else {
         $stmt = $conn->prepare(
-            'SELECT usage_id, borrower_name, department, purpose, date_filed, borrowed_at, returned_at
+            'SELECT usage_id, borrower_name, department, purpose, date_filed, borrowed_at, returned_at, status
              FROM equipment_usage_reports
              ORDER BY usage_id DESC
              LIMIT ? OFFSET ?'
@@ -441,6 +441,22 @@ include '../includes/sidebar.php';
     .usage-record-actions .dropdown-item-danger:hover {
         background: #fff1f1;
     }
+    .usage-status {
+        display: inline-block;
+        padding: 5px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .usage-status-borrowed {
+        background: #fff4d6;
+        color: #825b00;
+    }
+    .usage-status-returned {
+        background: #e2f4e8;
+        color: #176b3a;
+    }
     .usage-empty {
         padding: 36px 16px;
         color: #718078;
@@ -639,6 +655,7 @@ include '../includes/sidebar.php';
                                 <th>Department</th>
                                 <th>Date filed</th>
                                 <th>Purpose</th>
+                                <th>Status</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -649,6 +666,11 @@ include '../includes/sidebar.php';
                                     <td><?= equipment_usage_h($report['department']) ?></td>
                                     <td><?= equipment_usage_h($report['date_filed']) ?></td>
                                     <td><?= equipment_usage_h($report['purpose']) ?></td>
+                                    <td>
+                                        <span class="usage-status <?= $report['status'] === 'Returned' ? 'usage-status-returned' : 'usage-status-borrowed' ?>">
+                                            <?= equipment_usage_h($report['status']) ?>
+                                        </span>
+                                    </td>
                                     <td>
                                         <div class="dropdown usage-record-actions">
                                             <button
@@ -670,6 +692,22 @@ include '../includes/sidebar.php';
                                                     <a class="dropdown-item" href="equipment_usage_print.php?id=<?= (int)$report['usage_id'] ?>" target="_blank" rel="noopener">
                                                         <i class="fas fa-print" aria-hidden="true"></i> Print
                                                     </a>
+                                                </li>
+                                                <li>
+                                                    <?php if ($report['status'] === 'Borrowed'): ?>
+                                                        <form method="post" action="../actions/equipment_usage.php" onsubmit="return confirm('Mark this equipment usage report as returned?');">
+                                                            <input type="hidden" name="operation" value="return">
+                                                            <input type="hidden" name="usage_id" value="<?= (int)$report['usage_id'] ?>">
+                                                            <input type="hidden" name="csrf_token" value="<?= equipment_usage_h($_SESSION['csrf_token']) ?>">
+                                                            <button class="dropdown-item" type="submit">
+                                                                <i class="fas fa-rotate-left" aria-hidden="true"></i> Return
+                                                            </button>
+                                                        </form>
+                                                    <?php else: ?>
+                                                        <span class="dropdown-item text-secondary" aria-disabled="true">
+                                                            <i class="fas fa-check" aria-hidden="true"></i> Returned
+                                                        </span>
+                                                    <?php endif; ?>
                                                 </li>
                                                 <li><hr class="dropdown-divider"></li>
                                                 <li>
