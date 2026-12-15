@@ -129,6 +129,9 @@ include '../includes/header.php';
         padding-top: 18px;
         border-top: 1px dashed #87928b;
     }
+    .usage-copy-content {
+        transform-origin: top left;
+    }
     .usage-letterhead {
         display: grid;
         grid-template-columns: 150px minmax(0, 1fr) 110px;
@@ -319,11 +322,13 @@ include '../includes/header.php';
     }
     @page {
         size: 8.5in 13in;
-        margin: 0.25in;
+        margin: 0.15in;
     }
     @media print {
         body {
+            margin: 0 !important;
             background: #fff !important;
+            font-size: 12px !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
@@ -339,8 +344,8 @@ include '../includes/header.php';
             box-shadow: none;
         }
         .usage-copy {
-            height: 6.25in;
-            padding: 4px 5px 8px;
+            height: 6.1in;
+            padding: 3px 4px 5px;
             box-sizing: border-box;
             break-inside: avoid;
             page-break-inside: avoid;
@@ -349,7 +354,7 @@ include '../includes/header.php';
             border-bottom: 1px dashed #777;
         }
         .usage-copy + .usage-copy {
-            padding-top: 4px;
+            padding-top: 5px;
             border-top: 0;
         }
         .usage-letterhead {
@@ -360,78 +365,84 @@ include '../includes/header.php';
             width: 74px;
             height: 56px;
         }
+        .usage-accreditation {
+            font-size: 11px;
+        }
+        .usage-school-name {
+            font-size: 34px;
+        }
         .usage-office-name {
-            font-size: 15px;
+            font-size: 18px;
         }
         .usage-school-address {
-            font-size: 11px;
+            font-size: 12px;
         }
         .usage-document-control {
             padding: 4px 3px;
-            font-size: 9px;
+            font-size: 11px;
         }
         .usage-contact-bar {
             gap: 5px;
             padding: 4px 8px;
-            font-size: 9px;
+            font-size: 10px;
         }
         .usage-title {
             margin: 14px auto 1px;
             padding: 2px 6px;
             background: transparent !important;
-            font-size: 14px;
+            font-size: 16px;
         }
         .usage-subtitle {
             margin-bottom: 2px;
-            font-size: 11px;
+            font-size: 12px;
         }
         .usage-detail {
             min-height: 18px;
             padding: 1px 6px;
-            font-size: 10px;
+            font-size: 11px;
         }
         .usage-condition-label {
             min-height: 18px;
             padding: 1px 6px;
-            font-size: 10px;
+            font-size: 11px;
         }
         .usage-items-table {
-            font-size: 9px;
+            font-size: 10px;
         }
         .usage-items-table th,
         .usage-items-table td {
-            height: 20px;
+            height: 21px;
             padding: 2px 3px;
         }
         .usage-items-table th {
-            height: 28px;
+            height: 30px;
         }
         .usage-remarks-label {
             margin-top: 8px;
-            font-size: 10px;
+            font-size: 11px;
         }
         .usage-remarks {
             min-height: 22px;
             padding: 3px 0 1px;
-            font-size: 10px;
+            font-size: 11px;
         }
         .usage-signatures {
             gap: 10px;
             margin-top: 8px;
-            font-size: 10px;
+            font-size: 11px;
         }
         .usage-signature-label {
-            margin-bottom: 8px;
+            margin-bottom: 10px;
         }
         .usage-signature-name {
             min-height: 12px;
-            font-size: 10px;
+            font-size: 11px;
         }
         .usage-signature-line {
             margin-bottom: 3px;
         }
         .usage-signature-role {
-            font-size: 10px;
+            font-size: 11px;
         }
         .usage-contact-bar,
         .usage-title {
@@ -451,6 +462,7 @@ include '../includes/header.php';
 <main class="usage-sheet">
     <?php for ($copy_number = 0; $copy_number < 2; $copy_number++): ?>
     <section class="usage-copy" aria-label="Equipment usage report copy <?= $copy_number + 1 ?>">
+    <div class="usage-copy-content">
     <header class="usage-letterhead">
         <div class="usage-brand">
             <img class="usage-logo" src="<?= equipment_usage_print_h($school_logo) ?>" alt="Davao Central College seal">
@@ -543,11 +555,44 @@ include '../includes/header.php';
             <div class="usage-signature-role">Property Custodian</div>
         </div>
     </div>
+    </div>
     </section>
     <?php endfor; ?>
 </main>
 
 <script>
+function fitUsageCopiesForPrint() {
+    document.querySelectorAll('.usage-copy').forEach(function (copy) {
+        var content = copy.querySelector('.usage-copy-content');
+        if (!content) {
+            return;
+        }
+
+        content.style.transform = '';
+        content.style.width = '100%';
+
+        var copyStyles = window.getComputedStyle(copy);
+        var verticalPadding = parseFloat(copyStyles.paddingTop) + parseFloat(copyStyles.paddingBottom);
+        var availableHeight = copy.clientHeight - verticalPadding;
+        var contentHeight = content.scrollHeight;
+
+        if (availableHeight > 0 && contentHeight > availableHeight) {
+            var scale = availableHeight / contentHeight;
+            content.style.width = (100 / scale) + '%';
+            content.style.transform = 'scale(' + scale + ')';
+        }
+    });
+}
+
+function resetUsageCopiesAfterPrint() {
+    document.querySelectorAll('.usage-copy-content').forEach(function (content) {
+        content.style.transform = '';
+        content.style.width = '';
+    });
+}
+
+window.addEventListener('beforeprint', fitUsageCopiesForPrint);
+window.addEventListener('afterprint', resetUsageCopiesAfterPrint);
 window.addEventListener('load', function () {
     window.setTimeout(function () { window.print(); }, 250);
 });
