@@ -281,7 +281,7 @@ body { font-family:'Segoe UI',sans-serif; background:var(--bg); }
     }
     #panel-inventory .report-table thead th {
         font-weight: 700 !important;
-        font-size: 12pt !important;
+        font-size: 14pt !important;
         text-align: center !important;
     }
     #panel-inventory .report-table thead th:first-child {
@@ -297,6 +297,9 @@ body { font-family:'Segoe UI',sans-serif; background:var(--bg); }
         color: #000 !important;
         background: #fff !important;
         vertical-align: middle !important;
+    }
+    #panel-inventory .report-table tbody td {
+        font-size: 14pt !important;
     }
     #panel-inventory .report-table tbody td:first-child {
         text-align: left !important;
