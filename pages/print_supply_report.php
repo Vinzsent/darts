@@ -352,6 +352,7 @@ if ($report_type === 'offices') {
             padding: 6px 10px;
             background: #fff;
             font-weight: 700;
+            font-size: 14pt;
             text-align: center;
         }
         .inv-table thead th:first-child {
@@ -361,6 +362,7 @@ if ($report_type === 'offices') {
             border: 1px solid #000;
             padding: 5px 10px;
             vertical-align: middle;
+            font-size: 14pt;
         }
         .inv-table tbody td:first-child { text-align: left; }
         .inv-table tbody td:last-child  { text-align: right; }
@@ -380,6 +382,7 @@ if ($report_type === 'offices') {
             text-align: center;
         }
         .report-table thead th:first-child { text-align: left; }
+        .inv-table thead th:first-child { text-align: center; }
         .report-table tbody td {
             border: 1px solid #000;
             padding: 5px 8px;
