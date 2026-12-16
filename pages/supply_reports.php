@@ -179,7 +179,10 @@ body { font-family:'Segoe UI',sans-serif; background:var(--bg); }
         object-fit: contain !important;
         display: block !important;
     }
-    .letterhead-details { flex: 1 !important; }
+    .letterhead-details {
+        flex: 1 !important;
+        text-align: center !important;
+    }
     .letterhead-title {
         font-family: Arial, sans-serif !important;
         font-weight: 700 !important;
@@ -230,7 +233,7 @@ body { font-family:'Segoe UI',sans-serif; background:var(--bg); }
         font-size: 11pt !important;
         color: #000 !important;
         margin: 2px 0 0 0 !important;
-        font-weight: 400 !important;
+        font-weight: 700 !important;
     }
 
     /* ── Inventory Table — image-faithful design ── */
@@ -269,6 +272,24 @@ body { font-family:'Segoe UI',sans-serif; background:var(--bg); }
     .report-table thead th:not(:first-child) {
         text-align: center !important;
         font-weight: normal !important;
+    }
+    #panel-inventory .report-table {
+        font-size: 12pt !important;
+    }
+    #panel-inventory .report-table thead {
+        display: table-row-group !important;
+    }
+    #panel-inventory .report-table thead th {
+        font-weight: 700 !important;
+        font-size: 12pt !important;
+        text-align: center !important;
+    }
+    #panel-inventory .report-table thead th:first-child {
+        font-style: normal !important;
+        width: 50% !important;
+    }
+    #panel-inventory .report-table thead th:nth-child(2) {
+        width: 50% !important;
     }
     .report-table tbody td {
         border: 1px solid #000 !important;
