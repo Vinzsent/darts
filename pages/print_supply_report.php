@@ -64,8 +64,8 @@ if ($report_type === 'inventory') {
     <table class="report-table inv-table">
         <thead>
             <tr>
-                <th style="width:62%;text-align:left;">ITEMS</th>
-                <th style="width:38%;text-align:right;">Quantity Available</th>
+                <th>ITEMS</th>
+                <th>Quantity Available</th>
             </tr>
         </thead>
         <tbody>
@@ -275,7 +275,10 @@ if ($report_type === 'offices') {
             border-radius: 50%;
             flex-shrink: 0;
         }
-        .letterhead-text { flex: 1; }
+        .letterhead-text {
+            flex: 1;
+            text-align: center;
+        }
         .letterhead-text .school-name {
             font-size: 22pt;
             font-weight: 700;
@@ -328,6 +331,7 @@ if ($report_type === 'offices') {
             font-style: italic;
             color: #000;
             margin-top: 3px;
+            font-weight: 700;
         }
 
         /* ── Inventory Table (2-col, ~70% centered) ── */
@@ -338,22 +342,20 @@ if ($report_type === 'offices') {
         }
         .inv-table {
             width: 72%;
+            table-layout: fixed;
             border-collapse: collapse;
-            font-size: 10pt;
+            font-size: 12pt;
         }
         .inv-table thead th {
+            width: 50%;
             border: 1px solid #000;
             padding: 6px 10px;
             background: #fff;
+            font-weight: 700;
+            text-align: center;
         }
         .inv-table thead th:first-child {
-            font-style: italic;
-            font-weight: normal;
-            text-align: left;
-        }
-        .inv-table thead th:last-child {
-            font-weight: normal;
-            text-align: right;
+            font-style: normal;
         }
         .inv-table tbody td {
             border: 1px solid #000;
@@ -396,6 +398,7 @@ if ($report_type === 'offices') {
             body { padding: 0; }
             @page { margin: 1.2cm 1.5cm 1.5cm 1.5cm; }
             .inv-table, .report-table { page-break-inside: auto; }
+            .inv-table thead { display: table-row-group; }
             tr { page-break-inside: avoid; }
         }
     </style>
